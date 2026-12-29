@@ -1534,7 +1534,7 @@ try {
   });
   await w.reload();
   await shipPage.click();
-  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Colonies", "Atlas", "Crew", "Patches"]);
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Projects", "Colonies", "Atlas", "Crew", "Patches"]);
   // The first building of a colony is free, and the others cost what the ship has on board.
   await click("Colonies");
   const colony = w.getByRole("region", { name: "Colony at Alpha Centauri" });
@@ -1579,6 +1579,8 @@ try {
   await w.evaluate(async () => {
     const space = JSON.parse(localStorage.getItem("aero:space"));
     space["work-moon-0-10"] = { at: Date.now() - 1000, paid: { cargo: 0 } };
+    // The cargo of 100 hours pays for the telescope.
+    space["salvage-99-0"] = { at: Date.now() - 500, hours: 100 };
     localStorage.setItem("aero:space", JSON.stringify(space));
     await window.aero.savePreference("space", space);
   });
@@ -1590,6 +1592,15 @@ try {
   await w.getByRole("region", { name: "Choose one" }).waitFor({ state: "detached" });
   await waitText("Night shift");
   assert.ok(await w.evaluate(() => "path-moon-0-0" in JSON.parse(localStorage.getItem("aero:space"))));
+  // One project at a time, and the next rides build it.
+  await click("Projects");
+  const project = w.getByRole("region", { name: "Telescope" });
+  await project.getByRole("button", { name: "Build", exact: true }).click();
+  await project.getByText("1 week of riding left").waitFor();
+  assert.deepEqual(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["project-telescope-1"].paid), { cargo: 2000 });
+  await shot("space-project");
+  await w.getByRole("button", { name: /^Star gate/ }).click();
+  await w.getByRole("region", { name: "Star gate" }).getByRole("button", { name: "After Telescope", disabled: true }).waitFor();
   await click("Trip");
   // The next star is chosen on the map.
   const map = w.locator(".sp-map"),
@@ -1598,6 +1609,7 @@ try {
   await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
   await map.getByRole("button", { name: "Sirius" }).click();
   await w.getByRole("heading", { name: "Sirius" }).waitFor();
+  await waitText("Crystal world");
   // A star that's not offered can be read about.
   // Another one can be in front of it, but the keyboard finds it.
   await map.getByRole("button", { name: "Vega" }).press("Enter");
@@ -1633,6 +1645,44 @@ try {
   await shot("space-paint");
   await click("Close the paint shop");
   assert.equal(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:profile")).look), "cherry plain flame");
+  // Two finished ships, and three weeks on the first one: it can be refitted, and fly again.
+  await w.evaluate(async () => {
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    const at = Date.now() - 1000;
+    for (const ship of ["plane", "rocket"])
+      for (const part of ["engine", "tanks", "power", "habitat", "shield", "comms"]) space[`part-${ship}-${part}`] ??= { at, paid: {} };
+    space["ride-flown"] = { at, week: "2026-01-05", sec: 3600, of: 20, fuel: 0, far: 0, alloy: 1000, crystal: 1000, ship: 0 };
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Fly", exact: true }).click();
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await w.getByRole("button", { name: "Paths", exact: true }).click();
+  await w.getByRole("group", { name: "Explorer" }).getByRole("button", { name: "Explorer Mk III" }).click();
+  await waitText("After Mk II");
+  await w.getByRole("group", { name: "Racer" }).getByRole("button", { name: "Racer Mk II", exact: true }).click();
+  await waitText("3 of 3 weeks flown");
+  await shot("space-paths");
+  await w.getByRole("button", { name: "Refit", exact: true }).click();
+  await waitText("Level 1 of 10");
+  await w.getByRole("heading", { name: "Racer Mk II" }).waitFor();
+  await w.getByRole("button", { name: "Upgrade", exact: true }).click();
+  await waitText("Level 2 of 10");
+  // In the paint that was bought, too.
+  await w.waitForFunction(() => {
+    const canvas = document.querySelector(".sp-ship canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 75 && data[i + 2] === 64) return true;
+  });
+  await shot("space-refit");
+  const refitted = await w.evaluate(() => Object.entries(JSON.parse(localStorage.getItem("aero:space"))).filter(([id]) => /^(fly|refit|gear)-/.test(id)));
+  assert.deepEqual(refitted.map(([id]) => id.replace(/\d{9,}/, "")).sort(), ["fly-", "gear-afterburner-2", "refit-plane-racer-1"]);
+  assert.equal(refitted.find(([id]) => id.startsWith("fly-"))[1].ship, 0);
   // The year on one picture. It must reach the clipboard and a file whole.
   await click("Patches");
   await w.getByRole("button", { name: /^Flight report/ }).click();

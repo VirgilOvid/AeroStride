@@ -3,7 +3,9 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { atlas } from "../space/atlas.mjs";
 import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
-import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
+import { projects } from "../space/projects.mjs";
+import { FLEET, STEPS } from "../space/refits.mjs";
+import { affordable, begin, blocked, build, burn, depart, outposts, PARTS, price, refit, refitting, settle, settleIn, shipState, takeOff, voyages } from "../space/rules.mjs";
 import { decide, salvage } from "../space/salvage.mjs";
 import { LENGTHS } from "../space/stars.mjs";
 import { choose, DOUBLE, HELP, PLANT, send, upgrade, works } from "../space/works.mjs";
@@ -117,7 +119,7 @@ function simulate(rides, share, weeks) {
       if (d < 6 && recent.at(-1)?.day !== day) continue;
       const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
       book = more(book, added);
-      for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-") || id.startsWith("size-")) note(w, id);
+      for (const id of Object.keys(added)) if (/^(stop|expedition|size|built)-/.test(id)) note(w, id);
       // The rest is once a week, on Sunday.
       if (d < 6) continue;
       const { found } = atlas(book);
@@ -133,6 +135,18 @@ function simulate(rides, share, weeks) {
         note(w, `salvage-${number}`);
         book = { ...book, ...decide(book, number % 2, shipState(book, now).pays, now) };
       }
+      // The project that costs the least comes first. Parts of the ship need crystal too, so
+      // they only spend half of what they have. Fuel that's left over goes into it.
+      const { has } = shipState(book, now);
+      for (const one of (projects(book, now)?.list ?? []).toSorted((a, b) => a.level - b.level || a.index - b.index)) {
+        if ((one.cost?.crystal ?? 0) * 2 > has.crystal || (one.cost?.alloy ?? 0) * 2 > has.alloy) continue;
+        const added = begin(book, one.id, now);
+        if (!Object.keys(added).length) continue;
+        note(w, Object.keys(added)[0]);
+        book = { ...book, ...added };
+        break;
+      }
+      for (let old = null; old !== book && shipState(book, now).has.fuel > 8000; ) book = more((old = book), burn(book, now));
       const people = aboard.flatMap(({ steps }, who) => (steps.length ? [who] : []));
       book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.
@@ -153,12 +167,29 @@ function simulate(rides, share, weeks) {
         const buildings = outposts(book)
           .flatMap((base) => BUILDINGS.map((_, i) => ({ base, i, level: 2, ...cost(i, base.number), make: () => settleIn(book, base.id, i, now) })))
           .filter(({ base, i }) => !base.built[i] && affordable(state.has, i, base.number));
-        const [next] = [...parts, ...buildings].sort((a, b) => (a.level > 1) - (b.level > 1) || a.alloy - b.alloy);
+        // Every second ship starts with its other path, and goes all the way there first.
+        const steps = ships.flatMap((ship) =>
+          FLEET[ship.index].paths.flatMap((_, path) =>
+            Array.from({ length: STEPS }, (_, i) => ({ path, step: i + 1, ...refitting({ ships, ...state }, ship.index, path, i + 1) }))
+              .filter(({ why, level }) => ["", "short"].includes(why) && (level || path === ship.index % 2 || ship.paths[ship.index % 2].step === STEPS))
+              .map((one) => ({ ...one, make: () => refit(book, ship.index, one.path, one.step, now) })),
+          ),
+        );
+        // Refits come first, and a level of gear is only a treat: a quarter of what they have.
+        const refits = steps
+          .filter(({ why, level, cost }) => !why && (!level || ["alloy", "crystal"].every((name) => 4 * cost[name] <= state.has[name])))
+          .map(({ level, cost, make }) => ({ level: level + 1, alloy: cost.alloy, make }));
+        const [next] = [...parts, ...buildings, ...refits].sort((a, b) => (a.level > 1) - (b.level > 1) || a.alloy - b.alloy);
         if (!next) break;
         const added = next.make();
         book = { ...book, ...added };
         note(w, Object.keys(added)[0]);
       }
+      // Next week they fly the ship that can be refitted the soonest.
+      const [ship] = shipState(book, now)
+        .ships.filter(({ ready, needs, weeks }) => ready && needs > weeks)
+        .sort((a, b) => a.needs - a.weeks - (b.needs - b.weeks) || a.index - b.index);
+      if (ship) book = more(book, takeOff(book, ship.index, now));
     }
   news.book = book;
   return news;
