@@ -60,6 +60,7 @@ without certifying that the distance or effort was achieved.
 - Use local YYYY-MM-DD dates, Monday-first minutes per day and zero-based long days. Omit history when it is unknown. An empty array means a known empty history.
 - Use `intake()` for provisional evidence and the opening ceiling. Verified event level and tolerance review come from reviewed evidence. Keep goal speed separate.
 - `calendar(event, weeks)` returns the exact pre-race dates. It does not prescribe workouts.
+- Use `runningPlan(today, plan, activities, agenda)` for date-level recommendations, alternatives, reasons and flags. See [running engine](Running-engine.md). Use the same card for Today and the recorder. Library and Calendar open previews.
 - For `conflicts()`, pass the full proposal with offset-bearing start times, the runner's time zone and completed running only. Use the opening ceiling for initial weekly limits. Collect explicit review for missing or out-of-window exposure evidence.
 - `choices()` accepts an already ranked pool of same-intent candidates. Hide null alternatives. Present conflicts when no candidate fits. A rest day or blocked lock cannot silently become a substitute.
 - Only enable fixtures in development. Production needs a trusted catalog of approved versions and review of candidate eligibility.

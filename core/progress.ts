@@ -1,7 +1,7 @@
 import type {Exposure} from './intake.ts';
 import {uniqueRuns,epoch} from './intake.ts';
 export type Activity=Exposure & {activeMs:number,unknownMs:number,estimatedMm:number,
-  sessionId?:string,finished:boolean};
+  sessionId?:string,finished:boolean,workoutId?:string,mixedLong?:boolean,load?:"easy"|"quality"|"long"};
 export function progress(rows:Activity[],firstDay:string,lastDay:string) {
   const from=epoch(firstDay), to=epoch(lastDay);
   if(to<from) throw new RangeError("dates");
@@ -11,7 +11,7 @@ export function progress(rows:Activity[],firstDay:string,lastDay:string) {
     const prior=distinct.get(row.id);
     if(prior && (prior.activeMs!==row.activeMs || prior.unknownMs!==row.unknownMs ||
       prior.estimatedMm!==row.estimatedMm || prior.finished!==row.finished ||
-      prior.sessionId!==row.sessionId)) throw new Error("conflicting activity");
+      prior.sessionId!==row.sessionId || prior.load!==row.load || prior.workoutId!==row.workoutId || prior.mixedLong!==row.mixedLong)) throw new Error("conflicting activity");
     if(![row.activeMs,row.unknownMs,row.estimatedMm].every(x=>Number.isSafeInteger(x)&&x>=0)
       || row.activeMs===0 || row.unknownMs>row.activeMs || row.estimatedMm>row.metres*1000)
       throw new RangeError("activity");

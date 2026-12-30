@@ -12,6 +12,21 @@ public class Replay {
     static Segment delta(int mm) { return new Segment(mm,"gps",null); }
 
     public static void main(String[] args) throws Exception {
+        if(args[0].equals("catalog")) {
+            for(int i=1;i<args.length;i++) {
+                var workout=new Workout(args[i]);
+                var player=new Player(workout);
+                for(var step:workout.steps) {
+                    boolean timed=step.unit().equals("ms");
+                    var splits=player.feed(timed?step.amount():step.amount()/3,
+                                           timed?step.amount()*3:step.amount(),false);
+                    check(splits.size()==1,"step transition");
+                }
+                check(player.frame().done(),"session completion");
+            }
+            System.out.println(args.length-1);
+            return;
+        }
         if(args[0].equals("heart")) {
             for(int i=1;i<args.length;i++) {
                 HeartRate h=read(args[i]);

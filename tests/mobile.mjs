@@ -25,10 +25,29 @@ try {
       .first()
       .click();
   const tab = (label) => p.locator('nav').getByText(label, { exact: true }).click();
+  await p.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
   await p.goto(url);
+  assert.deepEqual(await p.locator('.focus-tile').allTextContents(), [
+    'Easy',
+    'Long',
+    'Tempo',
+    'Intervals',
+    'Hills',
+    'Speed',
+  ]);
+  await click('Tempo');
+  assert.ok((await p.locator('.library-entry').count()) > 5);
+  await p.getByRole('searchbox').fill('RUN-NS-04');
+  await p.getByText(/5 × 6 min controlled/).waitFor();
+  await tab('Today');
   await click(/Shorter ·/);
-  assert.equal(await p.locator('rect[data-phase="work"]').count(), 3);
+  assert.equal(await p.locator('rect[data-phase="work"]').count(), 0);
   await click(/Preview today/);
+  await click('Back');
+  await tab('Library');
+  await p.getByRole('searchbox').fill('RUN-VO2-02');
+  await click('Preview →');
+  assert.equal(await p.locator('rect[data-phase="work"]').count(), 4);
   await click('Start preview →');
   await click('Lap');
   await click('Pause →');
@@ -38,8 +57,7 @@ try {
   await click('End');
   await click('End now');
   await tab('Library');
-  await p.getByRole('searchbox').fill('power');
-  assert.equal(await p.locator('rect[data-phase="work"]').count(), 4);
+  await p.getByRole('searchbox').fill('RUN-VO2-02');
   await click('☆ Favorite');
   await click('Favorites');
   await tab('Routes');
@@ -50,15 +68,13 @@ try {
   await click('Save & attach route →');
   await p.getByText(/Route sketch/).waitFor();
   await tab('Routes');
-  await p
-    .locator('[type=file]')
-    .setInputFiles({
-      name: 'run.gpx',
-      mimeType: 'application/gpx+xml',
-      buffer: Buffer.from(
-        '<gpx><trk><trkseg><trkpt lat="38" lon="-78"><ele>101</ele></trkpt><trkpt lat="38.01" lon="-78"><ele>104</ele></trkpt></trkseg></trk></gpx>',
-      ),
-    });
+  await p.locator('[type=file]').setInputFiles({
+    name: 'run.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(
+      '<gpx><trk><trkseg><trkpt lat="38" lon="-78"><ele>101</ele></trkpt><trkpt lat="38.01" lon="-78"><ele>104</ele></trkpt></trkseg></trk></gpx>',
+    ),
+  });
   await p.getByText('run.gpx').waitFor();
   await click(/Save & attach/);
   await tab('Plan');
@@ -71,7 +87,12 @@ try {
   await click(/Continue/);
   await click(/Save 30-week/);
   await p.getByText('Week 1 / 30').waitFor();
-  await click('+ Add');
+  await click('Customize');
+  await click('Continuous');
+  await p.getByText('Continuous · 5000 m').waitFor();
+  await click('Repeats');
+  await p.getByRole('button', { name: 'Metres', exact: true }).last().click();
+  await p.getByText('200 m easy between').waitFor();
   await click('Add to calendar');
   await p.getByText('4 × 400 m').waitFor();
   await click('Progress');
@@ -126,6 +147,16 @@ try {
   });
   await a.goto(url);
   const tap = (label) => a.getByRole('button', { name: label }).first().click();
+  await a.getByText('Short walk', { exact: true }).waitFor();
+  await tap(/Open today/);
+  await a.getByRole('button', { name: /Start outdoor/ }).waitFor();
+  await tap(/^Back$/);
+  await tap(/^Intervals$/);
+  await a.getByRole('searchbox').fill('RUN-VO2-02');
+  await tap(/Preview →/);
+  await a.getByRole('button', { name: /Start preview/ }).waitFor();
+  await tap(/^Back$/);
+  await a.locator('nav').getByText('Today', { exact: true }).click();
   await tap(/Set up outdoor/);
   await tap(/Open outdoor/);
   await tap(/Start outdoor/);

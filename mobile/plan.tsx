@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { runningPlan } from '../core/running';
 import { events, epoch, calendar, Activity } from '../core/index';
 import { Plan, levels, days, distance, clock, scale, unit, add, dateLabel, validatePlan } from './model';
 import { Switch, CTA, Row } from './widgets';
@@ -39,9 +40,12 @@ export function Wizard({
   const [info, review] = useState<ReturnType<typeof validatePlan>>();
   const [speed, speedText] = useState('');
   const factor = scale(mi);
+  const [summary, setSummary] = useState('');
   const next = () => {
     try {
-      if (!event || event.start < today) throw Error('Choose 4–30 full weeks before your event.');
+      const existing = p.event === plan.event && p.weeks === plan.weeks && p.event > today;
+      if (!event || (!existing && event.start < today))
+        throw Error('Choose 4–30 full weeks before your event.');
       let draft = p;
       if (step === 1) {
         const seconds =
@@ -60,12 +64,23 @@ export function Wizard({
       }
       if (step === 2 && (!p.limit || p.reported < 0))
         throw Error('Enter your weekly limit and recent volume.');
+      if (step === 3) {
+        const result = runningPlan(today, draft, rows);
+        setSummary(
+          result.warning ||
+            result.race +
+              ' focus · Up to ' +
+              (draft.days ?? 4) +
+              ' outings per week. Calendar suggestions adjust to completed runs. Future weeks are provisional.',
+        );
+      }
       if (step >= 3)
         review(
           validatePlan(
             draft,
-            today,
+            existing ? event.start : today,
             rows.filter((r) => !r.unknownMs && !r.estimatedMm),
+            today,
           ),
         );
       if (step === 4) {
@@ -284,6 +299,22 @@ export function Wizard({
               onChange={(e) => patch({ cleared: !e.target.checked })}
             />
           </label>
+          <label>
+            I regularly do faster running or strides
+            <input
+              type="checkbox"
+              checked={!!p.structured}
+              onChange={(e) => patch({ structured: e.target.checked })}
+            />
+          </label>
+          <label>
+            I have familiar hills for training
+            <input
+              type="checkbox"
+              checked={!!p.hills}
+              onChange={(e) => patch({ hills: e.target.checked })}
+            />
+          </label>
           <p>Training history can lower the starting level. Your goal pace never raises it.</p>
         </div>
       )}
@@ -291,6 +322,16 @@ export function Wizard({
         <>
           <div className="panel">
             <h2>Availability</h2>
+            <label>
+              Maximum runs per week
+              <input
+                type="number"
+                min={1}
+                max={7}
+                value={p.days ?? 4}
+                onChange={(e) => patch({ days: +e.target.value })}
+              />
+            </label>
             <p>Minutes available each day. Set zero for rest and mark preferred long days.</p>
           </div>
           {days.map((d, i) => (
@@ -353,10 +394,7 @@ export function Wizard({
                 : 'Training paused'
             }
           />
-          <p className="panel">
-            This saves availability and your race date. Individual workouts and target feasibility still
-            need review.
-          </p>
+          <p className="panel">{summary} Goal pace is for reference. Training uses current effort.</p>
         </>
       )}
       <div className="panel stack">

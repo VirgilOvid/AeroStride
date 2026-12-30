@@ -1,4 +1,5 @@
-import { Card, clock, dose, total } from './model';
+import type { Step } from '../core/workouts';
+import { Card, clock, dose, total, distance } from './model';
 import type { ReactNode } from 'react';
 export function Row({
   title,
@@ -158,6 +159,38 @@ export function Chart({
     </svg>
   );
 }
+function outline(card: Card, mi: boolean) {
+  const describe = (s: Step) => {
+    const amount = s.seconds
+      ? s.seconds % 60 === 0
+        ? s.seconds / 60 + ' min'
+        : s.seconds < 60
+          ? s.seconds + ' s'
+          : clock(s.seconds)
+      : s.metres === 1609.344
+        ? '1 mi'
+        : s.metres! < 1600
+          ? s.metres + ' m'
+          : distance(s.metres!, mi);
+    const effort =
+      s.phase === 'warmup'
+        ? 'warm-up'
+        : s.phase === 'cooldown'
+          ? 'cool-down'
+          : s.target.replaceAll('-', ' ');
+    return amount + ' ' + effort;
+  };
+  return card.workout.blocks
+    .map((b) => {
+      if (!('repeat' in b)) return describe(b);
+      const rest =
+        b.between && b.repeat > 1
+          ? ' / ' + describe(b.between) + (b.includeLastRecovery ? ' each' : ' between')
+          : '';
+      return b.repeat + ' × ' + describe(b.work) + rest;
+    })
+    .join(' → ');
+}
 export function Featured({ card, mi, label }: { card: Card; mi: boolean; label: string }) {
   return (
     <div className="today-featured-card">
@@ -172,7 +205,7 @@ export function Featured({ card, mi, label }: { card: Card; mi: boolean; label: 
         />{' '}
         {label} · {card.focus}
       </div>
-      <Chart card={card} />
+      {card.workout.blocks.length > 1 && <div className="run-outline">{outline(card, mi)}</div>}
       <div className="row-sub">{card.detail}</div>
     </div>
   );

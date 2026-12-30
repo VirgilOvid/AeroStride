@@ -1,11 +1,10 @@
 import { createRoot } from 'react-dom/client';
-import { useEffect, useState } from 'react';
-import { compileManual, activity, calendar, progress, Activity, RunStatus, epoch } from '../core/index';
+import { useEffect, useMemo, useState } from 'react';
+import { activity, calendar, progress, Activity, RunStatus, epoch } from '../core/index';
 import {
   initial,
   library,
   total,
-  options,
   samples,
   Card,
   focuses,
@@ -17,10 +16,10 @@ import {
   dow,
   manual,
   clock,
-  validatePlan,
   unit,
   scale,
 } from './model';
+import { runningPlan } from '../core/running';
 import { icons } from './illustrations';
 import { CTA, Featured, Row, Stats, Switch } from './widgets';
 import { Wizard } from './plan';
@@ -42,7 +41,17 @@ function App() {
     [mi, units] = useSaved('miles', false);
   const [plan, savePlan] = useSaved(
     'plan',
-    android ? { ...initial(today), reported: 0, experience: 1 as const, seconds: 0 } : initial(today),
+    android
+      ? {
+          ...initial(today),
+          metres: 5000,
+          days: 3,
+          structured: false,
+          reported: 0,
+          experience: 1 as const,
+          seconds: 0,
+        }
+      : { ...initial(today), metres: 10000, seconds: 2880 },
   );
   const [agenda, schedule] = useSaved<Record<string, { id: string; card: Card }>>('agenda', {});
   const [scheduledDay, when] = useState(today);
@@ -50,8 +59,9 @@ function App() {
   const [rows, refresh] = useState(() => load<Activity[]>('activities', []));
   const assigned = rows.some((r) => r.day === today) ? undefined : agenda[today];
   const available = !rows.some((r) => r.day === today) && !!plan.cleared && !!plan.caps[dow(today)];
-  const [focus, choose] = useState('Sub-T'),
+  const [focus, choose] = useState(''),
     [pick, select] = useState('');
+  useEffect(() => select(''), [today]);
   const [fav, stars] = useSaved<string[]>('favorites', []);
   const [route, attach] = useSaved<Route | null>('route', android ? null : sample);
   const [page, week] = useState(0),
@@ -65,21 +75,24 @@ function App() {
   const [repeat, reps] = useState(4),
     [target, value] = useState(400),
     [rest, recovery] = useState(90),
+    [restUnit, setRestUnit] = useState('Seconds'),
     [measure, type] = useState('Metres');
   let custom: Card | null = null;
   try {
-    custom = manual(repeat, target, measure === 'Metres', rest);
+    custom = manual(repeat, target, measure === 'Metres', rest, restUnit === 'Metres');
   } catch {}
   const example = !android;
-  const history = example ? samples(today) : rows;
+  const history = useMemo(() => (example ? samples(today) : rows), [today, example, rows]);
   const dates = calendar(plan.event, plan.weeks);
-  const { runner } = validatePlan(
-    plan,
-    dates.start,
-    history.filter((a) => !a.unknownMs && !a.estimatedMm),
-    today,
+  const generated = useMemo(
+    () => runningPlan(today, plan, history, agenda),
+    [today, plan, history, agenda],
   );
-  const rec = example ? options(today, plan, history, focus) : [];
+  const { runner } = generated;
+  const currentDay = generated.days.find((d) => d.day === today);
+  const rec = currentDay?.primary
+    ? [{ label: 'Recommended', card: currentDay.primary.card }, ...currentDay.alternatives]
+    : [];
   const selected =
     assigned && available
       ? { card: assigned.card, label: 'Scheduled' }
@@ -96,7 +109,31 @@ function App() {
   const filtered = library.filter(
     (c) =>
       (filter === 'All' || fav.includes(c.workout.id)) &&
-      (c.title + ' ' + c.focus).toLowerCase().includes(search.toLowerCase()),
+      (!focus || c.focus === focus) &&
+      [c.workout.id, c.title, c.focus, c.detail, c.format]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const focusButtons = (
+    <div className="focus-grid">
+      {focuses.map((f) => (
+        <button
+          key={f}
+          className={'focus-tile ' + (tab === 'Library' && focus === f ? 'active' : '')}
+          aria-pressed={tab === 'Library' && focus === f}
+          onClick={() => {
+            choose(tab === 'Library' && focus === f ? '' : f);
+            query('');
+            change('All');
+            edit(false);
+            go('Library');
+          }}
+        >
+          {f}
+        </button>
+      ))}
+    </div>
   );
   function show(c: Card, slot?: string) {
     if (android && saved) {
@@ -104,13 +141,13 @@ function App() {
       return;
     }
     if (android && c.workout.status === 'manual') {
-      const fixed = compileManual(c.workout);
+      const fixed = generated.budget(c);
       const monday = add(today, -dow(today));
       const actual = rows.filter((a) => a.day >= monday && a.day <= today);
       if (
         !available ||
-        fixed.fixedMs > plan.caps[dow(today)] * 60000 ||
-        actual.reduce((n, a) => n + a.metres, 0) + fixed.fixedMm / 1000 > plan.limit
+        fixed.seconds > plan.caps[dow(today)] * 60 ||
+        actual.reduce((n, a) => n + a.metres, 0) + fixed.metres > plan.limit
       ) {
         alert('Check today’s availability, completed runs and weekly limit before starting.');
         return;
@@ -127,6 +164,16 @@ function App() {
     try {
       if (s.frame.activeMs > 0) {
         const row = activity(s, pending.day, pending.slot);
+        row.load =
+          pending.card.workout.status === 'manual'
+            ? 'quality'
+            : pending.card.focus === 'Long'
+              ? 'long'
+              : pending.card.focus === 'Easy'
+                ? 'easy'
+                : 'quality';
+        row.workoutId = pending.card.workout.id;
+        row.mixedLong = row.workoutId === 'AS-NEG';
         const next = [...rows.filter((a) => a.id !== row.id), row];
         store('activities', next);
         refresh(next);
@@ -157,24 +204,25 @@ function App() {
       warn('Choose an available day within the training window.');
       return;
     }
-    const dose = compileManual(custom.workout);
+    if (scheduledDay === dates.dates.at(-1)) {
+      warn('Keep the day before your race free.');
+      return;
+    }
+    const dose = generated.budget(custom);
     const start = add(scheduledDay, -dow(scheduledDay));
     const inWeek = (d: string) => d >= start && d < add(start, 7);
-    const completed = rows.filter((a) => inWeek(a.day));
+    const completed = history.filter((a) => inWeek(a.day));
     const metreBudget =
       completed.reduce((n, a) => n + a.metres, 0) +
       Object.entries(agenda)
         .filter(([d, s]) => d !== scheduledDay && inWeek(d) && !rows.some((a) => a.sessionId === s.id))
-        .reduce((n, [, s]) => n + compileManual(s.card.workout).fixedMm / 1000, 0);
+        .reduce((n, [, s]) => n + generated.budget(s.card).metres, 0);
     if (agenda[scheduledDay] || rows.some((a) => a.day === scheduledDay)) {
       warn('This day already has a session.');
       return;
     }
-    if (
-      dose.fixedMs > plan.caps[dow(scheduledDay)] * 60000 ||
-      metreBudget + dose.fixedMm / 1000 > plan.limit
-    ) {
-      warn('The known totals exceed your time or distance limits.');
+    if (dose.seconds > plan.caps[dow(scheduledDay)] * 60 || metreBudget + dose.metres > plan.limit) {
+      warn('The estimated totals exceed your time or distance limits.');
       return;
     }
     schedule({ ...agenda, [scheduledDay]: { id: crypto.randomUUID(), card: custom } });
@@ -221,7 +269,7 @@ function App() {
                   sub={
                     example
                       ? 'Sample runs and recommendations. Previews never count toward your history.'
-                      : 'Outdoor recording is available for sessions you enter. Library samples are previews.'
+                      : 'Record today’s run or a custom session. Browsing the library opens previews only.'
                   }
                 />
                 <Row
@@ -258,60 +306,26 @@ function App() {
                         />
                       ))}
                     </div>
-                    {android && !assigned && available && !saved && (
-                      <div className="panel">
-                        <div className="line">
-                          <b>Run setup</b>
-                          <small className="mono">
-                            Track {runner.level} · {runner.label}
-                          </small>
-                        </div>
-                        <div className="focus-grid">
-                          {['Time', 'Distance', 'Intervals'].map((name, i) => (
-                            <button
-                              key={name}
-                              className="focus-tile"
-                              onClick={() => {
-                                type(i === 0 ? 'Seconds' : 'Metres');
-                                reps(i === 2 ? 4 : 1);
-                                value([1200, 5000, 400][i]);
-                                recovery(90);
-                                create();
-                              }}
-                            >
-                              {name}
-                            </button>
-                          ))}
-                        </div>
+                    <div className="panel stack">
+                      <div className="line">
+                        <b>
+                          {generated.race} · {currentDay?.phase ?? 'Outside plan'}
+                        </b>
+                        <small>
+                          Track {runner.level} · {runner.label}
+                        </small>
                       </div>
-                    )}
-                    {(!assigned || !available) && example && (
-                      <div className="panel">
-                        <div className="line">
-                          <b>Focus</b>
-                          <small className="mono">
-                            Track {runner.level} · {runner.label}
-                          </small>
-                        </div>
-                        <div className="focus-grid">
-                          {focuses.map((f) => (
-                            <button
-                              key={f}
-                              className={'focus-tile ' + (focus === f ? 'active' : '')}
-                              onClick={() => {
-                                choose(f);
-                                select('');
-                              }}
-                            >
-                              {f}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                      {generated.warning && <p>{generated.warning}</p>}
+                      {selected && !assigned && <p>{currentDay?.reason}</p>}
+                    </div>
                     {selected ? (
                       <>
                         <Featured card={selected.card} label={selected.label} mi={mi} />
+                        {currentDay?.review && !assigned && (
+                          <p className="panel">
+                            Provisional time-based session. Review recent running before progressing.
+                          </p>
+                        )}
                         {!assigned &&
                           rec
                             .filter((x) => x !== selected)
@@ -329,36 +343,49 @@ function App() {
                         <h2>
                           {!plan.cleared
                             ? 'Training paused'
-                            : !plan.caps[dow(today)]
-                              ? 'Rest day'
-                              : example
-                                ? 'No eligible match'
-                                : 'Your run'}
+                            : rows.some((a) => a.day === today)
+                              ? 'Run saved'
+                              : today === plan.event
+                                ? 'Race day'
+                                : 'Rest day'}
                         </h2>
                         <p>
                           {!plan.cleared
                             ? 'Review your limitation in Plan.'
-                            : !plan.caps[dow(today)]
-                              ? 'No session scheduled.'
-                              : example
-                                ? 'Try a different focus or check your calendar and weekly limit.'
-                                : !available
-                                  ? 'Your run is saved in Calendar → Progress.'
-                                  : 'Enter your own time or distance intervals. Automatic coaching is pending review.'}
+                            : rows.some((a) => a.day === today)
+                              ? 'See Calendar → Progress.'
+                              : (currentDay?.reason ??
+                                (today < dates.start
+                                  ? 'Your plan starts ' + dateLabel(dates.start)
+                                  : 'Review your next goal in Plan.'))}
                         </p>
-                        {android && available && !saved && (
-                          <CTA text="Set up outdoor run" onClick={() => create()} />
-                        )}
                       </div>
                     )}
                     {selected && (
                       <div className="panel">
                         <CTA
-                          text={assigned && android ? 'Open scheduled run' : 'Preview today’s session'}
-                          onClick={() => show(selected.card, assigned?.id)}
+                          text={
+                            android
+                              ? assigned
+                                ? 'Open scheduled run'
+                                : 'Open today’s run'
+                              : 'Preview today’s session'
+                          }
+                          onClick={() => show(selected.card, assigned?.id ?? crypto.randomUUID())}
                         />
                       </div>
                     )}
+                    {android && available && !assigned && !saved && (
+                      <Row
+                        title="Set up outdoor run"
+                        sub="Custom time, distance or repeats"
+                        onClick={() => create()}
+                      />
+                    )}
+                    <div className="panel">
+                      <b>Explore by focus</b>
+                      {focusButtons}
+                    </div>
                     <Row
                       title={route ? 'Attached route' : 'Choose a route'}
                       sub={
@@ -418,7 +445,25 @@ function App() {
                         </button>
                       </div>
                       <div className="line">
-                        Work interval
+                        <Switch
+                          items={['Continuous', 'Repeats']}
+                          value={repeat === 1 ? 'Continuous' : 'Repeats'}
+                          change={(v) => {
+                            reps(v === 'Continuous' ? 1 : 4);
+                            value(
+                              v === 'Continuous'
+                                ? measure === 'Metres'
+                                  ? 5000
+                                  : 1200
+                                : measure === 'Metres'
+                                  ? 400
+                                  : 60,
+                            );
+                          }}
+                        />
+                      </div>
+                      <div className="line">
+                        {repeat === 1 ? 'Run by' : 'Reps by'}
                         <Switch
                           items={['Seconds', 'Metres']}
                           value={measure}
@@ -428,17 +473,19 @@ function App() {
                           }}
                         />
                       </div>
+                      {repeat > 1 && (
+                        <label>
+                          Repetitions
+                          <input
+                            type="number"
+                            min={1}
+                            value={repeat}
+                            onChange={(e) => reps(+e.target.value)}
+                          />
+                        </label>
+                      )}
                       <label>
-                        Repetitions
-                        <input
-                          type="number"
-                          min={1}
-                          value={repeat}
-                          onChange={(e) => reps(+e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        {measure} per rep
+                        {measure} {repeat > 1 ? 'per rep' : 'total'}
                         <input
                           type="number"
                           min={1}
@@ -447,15 +494,28 @@ function App() {
                         />
                       </label>
                       {repeat > 1 && (
-                        <label>
-                          Recovery (seconds)
-                          <input
-                            type="number"
-                            min={0}
-                            value={rest}
-                            onChange={(e) => recovery(+e.target.value)}
-                          />
-                        </label>
+                        <>
+                          <div className="line">
+                            Recovery
+                            <Switch
+                              items={['Seconds', 'Metres']}
+                              value={restUnit}
+                              change={(v) => {
+                                setRestUnit(v);
+                                recovery(v === 'Metres' ? 200 : 90);
+                              }}
+                            />
+                          </div>
+                          <label>
+                            {restUnit} between reps
+                            <input
+                              type="number"
+                              min={0}
+                              value={rest}
+                              onChange={(e) => recovery(+e.target.value)}
+                            />
+                          </label>
+                        </>
                       )}
                       {custom ? (
                         <>
@@ -474,8 +534,8 @@ function App() {
                             />
                           </label>
                           <p>
-                            Manual session. Confirm total time and mileage yourself. Only fixed amounts
-                            can be checked in advance.
+                            Manual session. Confirm time and mileage before starting. Mixed totals use
+                            estimates.
                           </p>
                           <button className="btn-flat" disabled={!scheduledDay} onClick={assign}>
                             Add to calendar
@@ -510,17 +570,48 @@ function App() {
                             + Custom
                           </button>
                         </div>
-                        <div className="line">
+                        <div className="line lib-filter">
                           <Switch items={['All', 'Favorites']} value={filter} change={change} />
-                          <small>{filtered.length} previews</small>
+                          <small>
+                            {filtered.length} {filtered.length === 1 ? 'workout' : 'workouts'}
+                          </small>
+                          {focus && (
+                            <button className="link" onClick={() => choose('')}>
+                              Clear focus
+                            </button>
+                          )}
                         </div>
+                        <div>{focusButtons}</div>
                       </div>
                       {!filtered.length && (
                         <p className="panel">No matches. Try All or clear your search.</p>
                       )}
                       {filtered.map((c) => (
                         <div className="library-entry" key={c.workout.id}>
-                          <Featured card={c} label={'Track ' + c.min + '+'} mi={mi} />
+                          {c.access === 'coach' ? (
+                            <Row
+                              title={c.title}
+                              sub={'Coach review · Tracks ' + c.min + '–' + c.max + ' · ' + c.detail}
+                            />
+                          ) : (
+                            <Featured
+                              card={c}
+                              label={
+                                (c.min === c.max ? 'Track ' + c.min : 'Tracks ' + c.min + '–' + c.max) +
+                                ' · ' +
+                                c.format
+                              }
+                              mi={mi}
+                            />
+                          )}
+                          <small className="pad-x">
+                            {c.workout.id} ·{' '}
+                            {c.access === 'coach'
+                              ? 'Reference only'
+                              : c.access === 'preview'
+                                ? 'Preview only'
+                                : 'Plan candidate'}
+                          </small>
                           <div className="line pad-x">
                             <button
                               className="btn-flat"
@@ -535,9 +626,18 @@ function App() {
                             >
                               {fav.includes(c.workout.id) ? '★ Saved' : '☆ Favorite'}
                             </button>
-                            <button className="link" onClick={() => show(c)}>
-                              Preview →
-                            </button>
+                            {c.access !== 'coach' &&
+                              c.sessions.map((workout, i) => (
+                                <button
+                                  key={workout.id}
+                                  className="link"
+                                  onClick={() => show({ ...c, workout })}
+                                >
+                                  {c.sessions.length > 1
+                                    ? ['7 × 800 m', '6 × 1 km', '5 × 1200 m'][i]
+                                    : 'Preview →'}
+                                </button>
+                              ))}
                           </div>
                         </div>
                       ))}
@@ -581,7 +681,20 @@ function App() {
                             →
                           </button>
                         </div>
-                        {period.map((d) => {
+                        <Row
+                          title={generated.race + ' · ' + generated.days[current * 7].phase}
+                          sub={
+                            generated.days
+                              .slice(current * 7, current * 7 + 7)
+                              .filter(
+                                (x) =>
+                                  x.primary || agenda[x.day] || history.some((a) => a.day === x.day),
+                              ).length + ' outings · Recalculated from recorded runs'
+                          }
+                        />
+                        {generated.warning && <p className="panel">{generated.warning}</p>}
+                        {period.map((d, i) => {
+                          const planned = generated.days[current * 7 + i];
                           const cap = plan.cleared ? plan.caps[dow(d)] : 0;
                           const actual = history.filter((r) => r.day === d);
                           return (
@@ -607,14 +720,23 @@ function App() {
                                       {cap ? 'Manual · ' + total(agenda[d].card, mi) : 'Paused · rest'}
                                     </p>
                                   </>
-                                ) : !cap ? (
-                                  'Rest'
+                                ) : planned.primary ? (
+                                  <>
+                                    <button
+                                      className="link run-title"
+                                      onClick={() => show(planned.primary!.card)}
+                                    >
+                                      {planned.primary.card.title}
+                                    </button>
+                                    <p>
+                                      {total(planned.primary.card, mi)} · {planned.primary.card.focus}
+                                      {planned.review ? ' · Provisional' : ''}
+                                    </p>
+                                  </>
                                 ) : (
                                   <>
-                                    <b>
-                                      {plan.long.includes(dow(d)) ? 'Preferred long day' : 'Available'}
-                                    </b>
-                                    <p>{cap} min · Open slot</p>
+                                    <b>Rest</b>
+                                    <p>{planned.reason}</p>
                                   </>
                                 )}
                               </div>
@@ -630,11 +752,15 @@ function App() {
                                   Remove
                                 </button>
                               )}
-                              {d >= today && !!cap && !actual.length && !agenda[d] && (
-                                <button className="link" onClick={() => create(d)}>
-                                  + Add
-                                </button>
-                              )}
+                              {d >= today &&
+                                !!cap &&
+                                !actual.length &&
+                                !agenda[d] &&
+                                planned.primary && (
+                                  <button className="link" onClick={() => create(d)}>
+                                    Customize
+                                  </button>
+                                )}
                             </div>
                           );
                         })}
@@ -721,6 +847,7 @@ function App() {
                         alert('Remove scheduled runs outside the new window or on rest days first.');
                         return;
                       }
+                      select('');
                       savePlan(p);
                       week(0);
                       view('Schedule');
@@ -739,6 +866,11 @@ function App() {
                 aria-current={tab === t && !profile ? 'page' : undefined}
                 onClick={() => {
                   settings(false);
+                  if (t === 'Library' && tab !== 'Library') {
+                    choose('');
+                    query('');
+                    change('All');
+                  }
                   go(t);
                   edit(false);
                 }}

@@ -1,0 +1,77 @@
+workout_id,track_min,track_max,min_minutes,max_minutes,simulator_min_track,simulator_max_track,simulator_minutes,simulator_segment_count,source_module,findings,status
+RUN-CAL-01,1,1,20,30,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-CAL-02,1,2,28,40,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-CAL-03,2,4,50,65,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-CAL-04,4,5,40,55,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-T1-RW-01,1,1,20,35,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-T1-RW-02,1,1,24,40,1,1,32,0,Universal,time mismatch,EDITORIAL_ONLY
+RUN-T1-RW-03,1,1,28,45,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-T1-RW-04,1,1,30,45,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-T1-RW-05,1,1,30,40,1,1,34,0,Universal,,EDITORIAL_ONLY
+RUN-T1-RW-06,1,1,40,50,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-BASE-01,1,5,20,45,1,5,30,0,Universal,,EDITORIAL_ONLY
+RUN-BASE-02,1,2,25,50,1,3,35,0,Universal,track mismatch,EDITORIAL_ONLY
+RUN-BASE-03,2,4,35,70,2,5,50,0,Pyramidal / Polarized,track mismatch,EDITORIAL_ONLY
+RUN-BASE-04,4,5,75,105,4,5,85,0,Pyramidal / Polarized,split AM/PM before timing | minimum 100 min if starts and finishes additional,EDITORIAL_ONLY
+RUN-BASE-05,2,5,40,75,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-BASE-06,3,4,70,95,3,5,80,0,Pfitzinger / Hansons,track mismatch,EDITORIAL_ONLY
+RUN-BASE-07,4,5,85,110,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-BASE-08,1,5,18,30,1,5,25,0,Universal,strides exclude rest-only use,EDITORIAL_ONLY
+RUN-DRL-01,1,2,8,12,,,,,Universal,missing from simulator | define drill metres and inclusion of warmup,EDITORIAL_ONLY
+RUN-DRL-02,2,4,10,15,,,,,Universal,missing from simulator | define drill metres and inclusion of warmup,EDITORIAL_ONLY
+RUN-DRL-03,3,5,12,18,,,,,Universal,missing from simulator | define drill metres and inclusion of warmup,EDITORIAL_ONLY
+RUN-DRL-04,3,5,12,18,,,,,Universal,missing from simulator | define drill metres and inclusion of warmup,EDITORIAL_ONLY
+RUN-DRL-05,4,5,40,55,,,,,Canova Funnel,missing from simulator | define drill metres and inclusion of warmup,EDITORIAL_ONLY
+RUN-STR-01,1,2,25,45,1,2,35,0,Universal,,EDITORIAL_ONLY
+RUN-STR-02,2,5,35,65,2,5,45,0,Universal,,EDITORIAL_ONLY
+RUN-STR-03,2,5,35,65,2,5,48,0,Universal,,EDITORIAL_ONLY
+RUN-STR-04,3,5,40,65,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-STR-05,4,5,55,75,4,5,65,40,Norwegian Doubles,,EDITORIAL_ONLY
+RUN-FAR-01,1,2,28,45,1,2,35,0,Universal,,EDITORIAL_ONLY
+RUN-FAR-02,2,5,40,65,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-FAR-03,3,5,45,70,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-FAR-04,2,4,40,65,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-PRG-01,1,2,30,55,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-PRG-02,2,4,45,75,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-PRG-03,4,5,65,85,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-PRG-04,2,4,50,85,,,,,Pfitzinger / Hansons,"missing from simulator | CR10 missing, 12+45+10=67 vs nominal 65",EDITORIAL_ONLY
+RUN-NS-01,1,2,30,45,1,2,38,0,Norwegian Singles,T1 threshold gate required,EDITORIAL_ONLY
+RUN-NS-02,2,3,40,60,2,3,48,0,Norwegian Singles,,EDITORIAL_ONLY
+RUN-NS-03,2,4,45,65,2,4,58,0,Norwegian Singles,10x3 + nine 1-min rests +22=61 vs nominal 58,EDITORIAL_ONLY
+RUN-NS-04,2,4,45,65,2,4,58,0,Norwegian Singles,,EDITORIAL_ONLY
+RUN-NS-05,2,4,48,68,2,4,58,0,Norwegian Singles,,EDITORIAL_ONLY
+RUN-NS-06,3,4,55,75,,,,,Norwegian Singles,missing from simulator,EDITORIAL_ONLY
+RUN-NS-07,3,5,55,75,,,,,Norwegian Singles,missing from simulator,EDITORIAL_ONLY
+RUN-NS-08,3,5,55,80,,,,,Norwegian Singles,missing from simulator,EDITORIAL_ONLY
+RUN-NS-09,3,4,55,75,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-THR-01,2,4,38,60,2,4,45,0,Pyramidal / Polarized,,EDITORIAL_ONLY
+RUN-THR-02,3,5,55,80,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-THR-03,2,4,45,65,2,4,55,12,Pyramidal / Polarized,,EDITORIAL_ONLY
+RUN-THR-04,3,5,50,75,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-THR-05,2,4,45,65,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-THR-06,3,5,50,70,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-THR-07,3,5,50,75,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-01,2,2,38,55,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-02,2,4,42,65,2,4,50,8,Pyramidal / Polarized,,EDITORIAL_ONLY
+RUN-VO2-03,3,5,45,70,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-04,3,5,45,70,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-05,3,5,48,70,3,5,58,12,Pyramidal / Polarized,,EDITORIAL_ONLY
+RUN-VO2-06,3,5,50,75,,,,,Pyramidal / Polarized,missing from simulator | expand three weekly variants,EDITORIAL_ONLY
+RUN-VO2-07,2,5,38,60,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-08,3,5,50,70,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-VO2-09,3,5,48,68,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-ANA-01,2,5,42,65,2,5,52,20,Pyramidal / Polarized,"distance, recoveries and warmup may exceed budget",EDITORIAL_ONLY
+RUN-ANA-02,2,5,35,55,,,,,Universal,missing from simulator,EDITORIAL_ONLY
+RUN-ANA-03,3,5,45,65,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-ANA-04,4,5,55,75,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-ANA-05,3,5,38,55,2,5,40,12,Universal,track mismatch | time mismatch,EDITORIAL_ONLY
+RUN-LR-01,1,1,45,75,1,1,55,0,Universal,distinguish time in zone from core duration,EDITORIAL_ONLY
+RUN-LR-02,2,2,75,145,2,3,95,0,Universal,track mismatch | distinguish time in zone from core duration,EDITORIAL_ONLY
+RUN-LR-03,2,4,90,150,2,4,120,0,Pfitzinger / Hansons,,EDITORIAL_ONLY
+RUN-LR-04,3,4,105,155,,,,,Pyramidal / Polarized,missing from simulator,EDITORIAL_ONLY
+RUN-LR-05,3,5,105,140,,,,,Canova Funnel,missing from simulator,EDITORIAL_ONLY
+RUN-LR-06,4,5,120,160,4,5,140,0,Canova Funnel,,EDITORIAL_ONLY
+RUN-LR-07,5,5,120,150,5,5,135,0,Canova Funnel,,EDITORIAL_ONLY
+RUN-DBL-01,4,5,100,130,4,5,115,0,Norwegian Doubles,split AM/PM before timing,EDITORIAL_ONLY
+RUN-DBL-02,4,5,105,135,4,5,118,40,Norwegian Doubles,split AM/PM before timing,EDITORIAL_ONLY
+RUN-DBL-03,5,5,135,160,5,5,145,0,Canova Funnel,split AM/PM before timing,EDITORIAL_ONLY

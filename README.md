@@ -3,6 +3,10 @@
 Android running alpha and browser preview, based on [Aero 0.5.5](https://github.com/VirgilOvid/AeroStride/commit/8825298a56bff060cc9c84188eab24d59866adbe).
 AeroStride uses its own application ID, app.aero.stride. The cycling project's signing keys, release workflows and update feeds stay separate.
 
+## Running plans
+
+See the [running engine](docs/Running-engine.md) for workout selection, the research behind it, an example 10K plan and current limits. The [handoff review](docs/handoff/review.md) traces all 76 source entries.
+
 ## Run the app
 
 Use Node 24, a JDK 21 installation and Android SDK 37 for the native build.
@@ -36,11 +40,11 @@ Set CHROMIUM_PATH for the UI tests if Chrome is outside /usr/bin/google-chrome. 
 
 | Area | Available | Pending |
 | --- | --- | --- |
-| Planning | Provisional intake, unit conversion, 4–30 week calendar, one manual slot per day, checks on known amounts | Reviewed workout catalog, automatic progression, goal feasibility, multiple slots and revisions |
+| Planning | Provisional intake, unit conversion, 4–30 week calendar, running catalog, event-specific suggestions, time and mileage estimates, substitutions and one manual slot per day | Field validation, verified event performances, goal feasibility, multiple slots and revisions |
 | Recording | Android foreground service, local journal, GPS, optional paired BLE heart rate, recent pace and interval cues | Device verification, calibrated motion fallback in the host, high-rate timing, iOS |
 | Routes | Local GPX outline, incremental recorded trace and isolated routing client with mocked tests | Authenticated directions service, basemaps, route matching and GPX export |
 | Progress | Local activity summaries and uncertainty flags | Accounts, cross-device sync, in-app journal removal and forecasts |
 
-No analytics or cloud sync. Library sessions and suggested choices use development fixtures. Only manually entered sessions start an outdoor recording. The weekly check uses known fixed distances and durations. Review mixed workouts yourself before starting.
+No analytics or cloud sync. On Android, start a suggested session from Today or enter a personal run. Library and Calendar previews cannot create recordings. Mixed sessions have estimated budgets. Review time and distance before starting.
 
 See the [UI contract](docs/UI-contract.md) and [roadmap](docs/roadmap.csv).

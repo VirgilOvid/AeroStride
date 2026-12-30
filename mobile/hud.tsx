@@ -22,7 +22,9 @@ export function Hud({
   finish: (r: RunStatus) => void;
 }) {
   const { session, card } = pending;
-  const live = android && card.workout.status === 'manual';
+  const live =
+    android &&
+    (card.workout.status === 'manual' || (!!pending.slot && card.workout.status === 'approved'));
   const { steps, wire } = dose(card);
   const [light, day] = useState(false),
     [view, tab] = useState('Interval');
@@ -137,13 +139,17 @@ export function Hud({
     m.remaining?.unit === 'metres'
       ? Math.ceil(m.remaining.value) + ' m'
       : clock(Math.ceil(m.remaining?.value ?? 0));
-  const work = steps.filter((t) => t.phase === 'work');
-  const phase =
-    m.current?.phase === 'work' && work.length > 1
-      ? 'Rep ' +
-        steps.slice(0, f.index + 1).filter((t) => t.phase === 'work').length +
-        ' of ' +
-        work.length
+  // A change in effort within a continuous run is not a new repetition.
+  const repeatTargets = card.workout.blocks.flatMap((b) =>
+    'repeat' in b && b.repeat > 1 ? [b.work.target] : [],
+  );
+  const reps = steps.flatMap((s, i) =>
+    s.phase === 'work' && repeatTargets.includes(s.target) ? [i] : [],
+  );
+  const phase = reps.includes(f.index)
+    ? 'Rep ' + (reps.indexOf(f.index) + 1) + ' of ' + reps.length
+    : m.current?.phase === 'work'
+      ? m.current.target.replaceAll('-', ' ')
       : m.current?.phase;
   const ready = started && (!live || s.session === session);
   return (
