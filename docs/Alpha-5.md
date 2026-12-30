@@ -1,5 +1,7 @@
 # Alpha 5 · Android trial branch
 
+The private `alpha-5` branch builds a separate **AeroStride Alpha 5** app with ID `app.aero.stride.alpha5`. It leaves Alpha 4’s installation and data alone. The two apps do not share storage. Use `-Palpha5SideBySide=true` to reproduce that build. Ordinary builds retain the original application ID.
+
 ## First launch
 
 Choose **Just run** to open the outdoor recorder for a 20-minute continuous session, **Explore without a plan** to browse, or **Build a plan**. No plan exists until the runner explicitly saves one. A previously saved plan or interrupted recording takes priority on upgrade. Use **Plan → End plan** to remove future scheduling while retaining completed activities.

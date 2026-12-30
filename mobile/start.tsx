@@ -301,8 +301,9 @@ export function QuickPlan({
                   defaultValue={+(draft.limit / scale(mi)).toFixed(2)}
                   onChange={(e) => {
                     const n = +e.target.value;
-                    if (Number.isFinite(n) && n >= 0)
-                      review({ ...draft, limit: Math.round(n * scale(mi)) });
+                    const limit = Math.round(n * scale(mi));
+                    error('');
+                    review({ ...draft, limit: Number.isSafeInteger(limit) && limit>0 ? limit : 0 });
                   }}
                 />
               </label>

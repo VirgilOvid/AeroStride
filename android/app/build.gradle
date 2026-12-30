@@ -1,10 +1,13 @@
 apply plugin: 'com.android.application'
 
+// The CI trial must not attempt to update an installation signed by another runner.
+def isolatedTrial = providers.gradleProperty('alpha5SideBySide').getOrElse('false').toBoolean()
 android {
     namespace "app.aero.stride"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.aero.stride"
+        applicationId = isolatedTrial ? "app.aero.stride.alpha5" : "app.aero.stride"
+        manifestPlaceholders = [strideLabel: isolatedTrial ? "AeroStride Alpha 5" : "AeroStride"]
         minSdk = 26
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode 5

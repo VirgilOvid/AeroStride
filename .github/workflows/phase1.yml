@@ -28,6 +28,17 @@ jobs:
       - run: npm run test:ui
       - run: ./gradlew --no-daemon :recorder:assembleDebug :app:assembleDebug
         working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_alpha5SideBySide: ${{ github.ref == 'refs/heads/alpha-5' }}
+      - name: Verify the isolated trial and print the public signing fingerprint
+        if: github.ref == 'refs/heads/alpha-5'
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n1)
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$tools" dump badging "$apk" > "$RUNNER_TEMP/stride-app.txt"
+          grep -F "package: name='app.aero.stride.alpha5'" "$RUNNER_TEMP/stride-app.txt"
+          grep -F "AeroStride Alpha 5" "$RUNNER_TEMP/stride-app.txt"
+          "$(dirname "$tools")/apksigner" verify --print-certs "$apk"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
