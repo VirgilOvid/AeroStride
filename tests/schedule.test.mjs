@@ -41,7 +41,14 @@ test('double spacing, actual elapsed recovery and local-day checks',()=>{
 });
 test('alternatives are distinct and rest takes precedence',()=>{
  const a=session(),pool=[session('D'),session('B',4,20),session('C',4,25)];
+ assert.equal(choices('A',[a],pool,base,true).different,null);
+ const split=session('split');
+ split.workout.blocks=[{repeat:2,work:{phase:'work',seconds:720,target:'easy'},
+   between:{phase:'walk',seconds:60,target:'easy'}}];
+ pool.push(split);
  const r=choices('A',[a],pool,base,true);
+ assert.equal(choices('A',[{...a,locked:true}],pool,base,true).shorter,null);
+ assert.equal(choices('A',[{...a,locked:true}],pool,{...base,dateMinutes:{[base.today]:25}},true).recommended,null);
  assert.deepEqual([r.recommended.seconds,r.shorter.seconds,r.different.seconds],[1800,1200,1500]);
  assert.equal(choices('A',[a],pool,{...base,cleared:false},true).recommended,null);
 });

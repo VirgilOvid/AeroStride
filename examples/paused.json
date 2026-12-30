@@ -1,0 +1,17 @@
+{
+  "session": "25a66293-bbb7-49d3-86cd-700b825439bb",
+  "revision": 653,
+  "paused": true,
+  "stopped": false,
+  "frame": {
+    "index": 1,
+    "activeMs": 650000,
+    "mm": 1400000,
+    "remaining": 200000,
+    "unit": "mm",
+    "done": false
+  },
+  "unknownMs": 0,
+  "estimatedMm": 0,
+  "heartBpm": null
+}

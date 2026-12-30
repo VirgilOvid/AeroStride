@@ -106,10 +106,11 @@ public final class RunLog implements AutoCloseable {
         }
         long dt=Long.parseLong(f[1]), mm=Long.parseLong(f[2]);
         last+=dt;
+        var before=player.frame();
         var changes=player.feed(dt,mm,f[0].equals("lap"));
         splits.addAll(changes);
-        if (f[3].equals("unknown")) unknownMs+=dt;
-        if (f[3].equals("imu")) estimatedMm+=mm;
+        if (f[3].equals("unknown")) unknownMs+=player.frame().activeMs()-before.activeMs();
+        if (f[3].equals("imu")) estimatedMm+=player.frame().mm()-before.mm();
         if (f.length>=7) {
             track.add(new Point(player.frame().activeMs(),Double.parseDouble(f[5]),Double.parseDouble(f[6]),breakNext));
             breakNext=false;

@@ -54,3 +54,24 @@ test('separate weekly exposure, ceiling, evidence and double opt-in',()=>{
   assert.equal(intake(base).distanceReview,true);
   assert.equal(intake({...base,history,cleared:false,priorDoubles:true}).openingWeeklyCeilingM,0);
 });
+
+import {recording,activity,progress} from '../core/index.ts';
+import paused from '../examples/paused.json' with {type:'json'};
+test('UI restores the first rep, suppresses missing HR and keeps stopped separate from finished',()=>{
+ const steps=compile(mixed,{fixtures:true}).steps;
+ const model=recording(paused,steps);
+ assert.equal(model.stepNumber,2);
+ assert.equal(model.current.phase,'work');
+ assert.equal(model.next.phase,'walk');
+ assert.deepEqual(model.remaining,{value:200,unit:'metres'});
+ assert.deepEqual(model.commands,['resume','stop']);
+ assert.equal(model.heartBpm,null);
+ assert.throws(()=>recording(paused,steps.slice(1)));
+ assert.throws(()=>activity(paused,'2027-01-01'));
+ const end={...paused,stopped:true};
+ assert.equal(recording(end,steps).state,'ended-early');
+ const row=activity(end,'2027-01-01','calendar-A');
+ const summary=progress([row,{...row}],row.day,row.day);
+ assert.equal(summary.metres,1400);
+ assert.deepEqual(summary.completedSlots,[]);
+});

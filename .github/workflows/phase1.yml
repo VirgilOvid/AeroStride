@@ -2,7 +2,7 @@ name: AeroStride checks
 on:
   push:
     branches: [main]
-    paths: ['android/**','core/**','tests/**','scripts/**','.github/workflows/phase1.yml']
+    paths: ['android/**','core/**','examples/**','package.json','tests/**','scripts/**','.github/workflows/phase1.yml']
   pull_request:
     branches: [main]
 permissions:
@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - run: npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext --allowImportingTsExtensions core/*.ts
       - run: npm test
       - run: ./gradlew --no-daemon :recorder:assembleDebug
         working-directory: android

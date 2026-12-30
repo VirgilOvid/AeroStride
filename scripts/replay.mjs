@@ -4,12 +4,8 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {compile} from '../core/workouts.ts';
 
-export const mixed = {id:'mixed', version:1, status:'fixture', blocks:[
-  {phase:'warmup',seconds:600,target:'easy'},
-  {repeat:4,work:{phase:'work',metres:400,target:'controlled'},
-    between:{phase:'walk',seconds:90,target:'easy'}},
-  {phase:'cooldown',seconds:480,target:'easy'}
-]};
+import mixed from '../examples/mixed.json' with {type:'json'};
+export {mixed};
 export function native(...args) {
   return execFileSync('java',['-cp','build/classes','app.aero.stride.Replay',...args],{encoding:'utf8'}).trim();
 }

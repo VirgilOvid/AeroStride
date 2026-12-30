@@ -32,7 +32,7 @@ final class AndroidBelt extends BluetoothGattCallback implements AutoCloseable {
         } catch(SecurityException denied) {close();}
     }
     private void lost() {
-        if(active!=null) active.close();
+        try {if(active!=null) active.close();} catch(SecurityException denied) {closed=true;}
         active=null;
         if(!closed) worker.postDelayed(this::connect,retry);
         retry=Math.min(30000,retry*2);

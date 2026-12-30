@@ -1,0 +1,30 @@
+{
+  "id": "mixed",
+  "version": 1,
+  "status": "fixture",
+  "blocks": [
+    {
+      "phase": "warmup",
+      "seconds": 600,
+      "target": "easy"
+    },
+    {
+      "repeat": 4,
+      "work": {
+        "phase": "work",
+        "metres": 400,
+        "target": "controlled"
+      },
+      "between": {
+        "phase": "walk",
+        "seconds": 90,
+        "target": "easy"
+      }
+    },
+    {
+      "phase": "cooldown",
+      "seconds": 480,
+      "target": "easy"
+    }
+  ]
+}

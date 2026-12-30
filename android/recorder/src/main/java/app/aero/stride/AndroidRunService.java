@@ -60,6 +60,7 @@ public final class AndroidRunService extends Service implements LocationListener
         if(!(NEW.equals(action)||RECOVER.equals(action)) || !allowed(Manifest.permission.ACCESS_FINE_LOCATION)) {
             problem="Precise location permission is required for outdoor mode"; stopSelf();return START_NOT_STICKY;
         }
+        problem=null; latest=null; fixTime=-1; heartTime=0;
         session=id;
         boolean useBelt=intent.hasExtra("belt") && (Build.VERSION.SDK_INT<31 || allowed(Manifest.permission.BLUETOOTH_CONNECT));
         try {
@@ -68,7 +69,7 @@ public final class AndroidRunService extends Service implements LocationListener
                 if(useBelt) types|=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
                 startForeground(NOTIFICATION,notice(false),types);
             } else startForeground(NOTIFICATION,notice(false));
-        } catch(RuntimeException denied) {problem="Cannot start recording in background";stopSelf();return START_NOT_STICKY;}
+        } catch(RuntimeException denied) {session=null;problem="Cannot start recording in background";stopSelf();return START_NOT_STICKY;}
         worker.post(()->open(intent,useBelt));
         return START_NOT_STICKY;
     }

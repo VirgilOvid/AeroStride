@@ -71,6 +71,17 @@ public class Replay {
         }
         RunLog.delete(root,user,id);
         check(!Files.exists(file),"deletion");
+        for(String source:List.of("imu","unknown")) {
+            var one=new Workout("v1:trim:1;walk,ms,1500,easy");
+            try(var log=RunLog.create(root,user,id,one,0)) {
+                var move=new Segment(source.equals("imu")?4000:0,source,null);
+                var end=log.event("sample",2000,move,null).status();
+                check(end.stopped() && end.frame().activeMs()==1500,"end truncation");
+                check(end.estimatedMm()==end.frame().mm(),"estimate at end");
+                check(end.unknownMs()==(source.equals("unknown")?1500:0),"unknown at end");
+            }
+            RunLog.delete(root,user,id);
+        }
         selfTest();
     }
     static void selfTest() throws Exception {

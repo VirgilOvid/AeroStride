@@ -93,7 +93,7 @@ export function choices(id:string, plan:Session[], pool:Session[], limits:Limits
   const seen=new Set<string>();
   const options=[];
   for(const option of [slot,...pool]) {
-    if(option.intent!==slot.intent) continue;
+    if((slot.locked && option!==slot) || option.intent!==slot.intent) continue;
     const s={...option,day:slot.day,start:slot.start,id};
     if(conflicts(plan.map(x=>x.id===id?s:x),limits,fixtures).length) continue;
     const dose=compile(s.workout,{fixtures,minMps:s.minMps,maxMps:s.maxMps});
@@ -105,6 +105,9 @@ export function choices(id:string, plan:Session[], pool:Session[], limits:Limits
   const [recommended,...rest]=options;
   if(!recommended) return {recommended:null,shorter:null,different:null};
   const shorter=rest.find(x=>x.seconds<recommended.seconds)??null;
-  const different=rest.find(x=>x!==shorter)??null;
+  const structure=(workout:Workout)=>compile(workout,{fixtures}).steps
+    .map(s=>s.phase+("seconds" in s?"-time":"-distance")).join("/");
+  const primaryShape=structure(recommended.session.workout);
+  const different=rest.find(x=>x!==shorter && structure(x.session.workout)!==primaryShape)??null;
   return {recommended,shorter,different};
 }
