@@ -130,6 +130,10 @@ def sign(apk, store, password, pin):
     print("Verified signed APK", out)
 
 
+def google_fingerprint(public):
+    return hashlib.sha1(public).digest().hex(":").upper()
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -153,7 +157,7 @@ def main():
     store, public = prepare(ROOT, password)
     pin = hashlib.sha256(public).hexdigest()
     print("Android package  app.aero.stride")
-    print("Google SHA-1    ", hashlib.sha1(public).hexdigest(":").upper())
+    print("Google SHA-1    ", google_fingerprint(public))
     print("Signer SHA-256  ", pin)
     print("Back up", store, "in an encrypted vault. Keep the password separately.")
     if args.github:

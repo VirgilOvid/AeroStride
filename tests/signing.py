@@ -24,6 +24,8 @@ class SigningTest(unittest.TestCase):
             store, public = kit['prepare'](root, password)
             original = store.read_bytes()
             pin = hashlib.sha256(public).hexdigest()
+            self.assertEqual(kit['google_fingerprint'](public).replace(':', '').lower(),
+                             hashlib.sha1(public).hexdigest())
             self.assertEqual(kit['prepare'](root, password), (store, public))
             with self.assertRaises(SystemExit):
                 kit['prepare'](root, secrets.token_urlsafe(32))
