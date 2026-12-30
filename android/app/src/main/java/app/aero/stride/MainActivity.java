@@ -6,6 +6,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle saved) {
         registerPlugin(StrideRecorder.class);
+        registerPlugin(StrideServices.class);
         super.onCreate(saved);
     }
 }

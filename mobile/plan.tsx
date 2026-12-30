@@ -1,7 +1,18 @@
 import { useState } from 'react';
-import { runningPlan } from '../core/running';
+import { programs, runningPlan } from '../core/running';
 import { events, epoch, calendar, Activity } from '../core/index';
-import { Plan, levels, days, distance, clock, scale, unit, add, dateLabel, validatePlan } from './model';
+import {
+  Plan,
+  levels,
+  days,
+  distance,
+  clock,
+  scale,
+  unit,
+  add,
+  dateLabel,
+  validatePlan,
+} from './model';
 import { Switch, CTA, Row } from './widgets';
 export function Wizard({
   plan,
@@ -33,6 +44,7 @@ export function Wizard({
       caps: p.caps.map((x, j) => (i === j ? n : x)),
       long: n ? p.long : p.long.filter((d) => i !== d),
     });
+  const race = !p.mode || p.mode === 'race';
   const event =
     p.event && Number.isInteger(p.weeks) && p.weeks >= 4 && p.weeks <= 30
       ? calendar(p.event, p.weeks)
@@ -62,13 +74,13 @@ export function Wizard({
         draft = { ...p, seconds };
         set(draft);
       }
-      if (step === 2 && (!p.limit || p.reported < 0))
+      if (step === 2 && (!p.limit || p.reported < 0 || !Number.isFinite(p.reported)))
         throw Error('Enter your weekly limit and recent volume.');
       if (step === 3) {
         const result = runningPlan(today, draft, rows);
         setSummary(
           result.warning ||
-            result.race +
+            result.title +
               ' focus · Up to ' +
               (draft.days ?? 4) +
               ' outings per week. Calendar suggestions adjust to completed runs. Future weeks are provisional.',
@@ -88,6 +100,7 @@ export function Wizard({
         return;
       }
       error('');
+      document.querySelector('.screen-body')?.scrollTo(0, 0);
       go(step + 1);
     } catch (e) {
       error(e instanceof Error ? e.message : 'Check entries');
@@ -118,7 +131,7 @@ export function Wizard({
       </div>
       {step === 1 && (
         <div className="panel stack">
-          <h2>Race goal</h2>
+          <h2>{race ? 'Race goal' : programs[p.mode!]}</h2>
           <div className="line">
             Display units
             <Switch
@@ -130,92 +143,98 @@ export function Wizard({
               }}
             />
           </div>
-          <label>
-            Event
-            <select
-              className="plan-select"
-              value={custom ? 'custom' : p.metres}
-              onChange={(e) => {
-                setCustom(e.target.value === 'custom');
-                if (e.target.value !== 'custom') patch({ metres: +e.target.value });
-              }}
-            >
-              {Object.values(events).map((m, i) => (
-                <option key={m} value={m}>
-                  {['1 mile', '3K', '5K', '10K', '10 miles', 'Half marathon', 'Marathon'][i]}
-                </option>
-              ))}
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          {custom && (
-            <label>
-              Distance ({unit(mi)})
-              <input
-                key={unit(mi)}
-                type="number"
-                step="any"
-                defaultValue={p.metres / factor}
-                onChange={(e) => patch({ metres: +e.target.value * factor })}
-              />
-            </label>
-          )}
-          <div className="line">
-            Target
-            <Switch items={['Complete', 'Finish', 'Speed']} value={target} change={kind} />
-          </div>
-          {target === 'Finish' && (
-            <div className="line">
-              Finish time
-              <div className="time">
-                {[3600, 60, 1].map((d, i) => (
-                  <label key={d}>
-                    <input
-                      type="number"
-                      min="0"
-                      max={i ? 59 : 99}
-                      value={Math.floor(p.seconds / d) % (i ? 60 : 100)}
-                      onChange={(e) =>
-                        patch({
-                          seconds:
-                            p.seconds +
-                            (Math.min(i ? 59 : 99, Math.max(0, Math.floor(+e.target.value))) -
-                              (Math.floor(p.seconds / d) % (i ? 60 : 100))) *
-                              d,
-                        })
-                      }
-                    />
-                    {'hms'[i]}
-                  </label>
-                ))}
+          {race && (
+            <>
+              <label>
+                Event
+                <select
+                  className="plan-select"
+                  value={custom ? 'custom' : p.metres}
+                  onChange={(e) => {
+                    setCustom(e.target.value === 'custom');
+                    if (e.target.value !== 'custom') patch({ metres: +e.target.value });
+                  }}
+                >
+                  {Object.values(events).map((m, i) => (
+                    <option key={m} value={m}>
+                      {['1 mile', '3K', '5K', '10K', '10 miles', 'Half marathon', 'Marathon'][i]}
+                    </option>
+                  ))}
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              {custom && (
+                <label>
+                  Distance ({unit(mi)})
+                  <input
+                    key={unit(mi)}
+                    type="number"
+                    step="any"
+                    defaultValue={p.metres / factor}
+                    onChange={(e) => patch({ metres: +e.target.value * factor })}
+                  />
+                </label>
+              )}
+              <div className="line">
+                Target
+                <Switch items={['Complete', 'Finish', 'Speed']} value={target} change={kind} />
               </div>
-            </div>
+              {target === 'Finish' && (
+                <div className="line">
+                  Finish time
+                  <div className="time">
+                    {[3600, 60, 1].map((d, i) => (
+                      <label key={d}>
+                        <input
+                          type="number"
+                          min="0"
+                          max={i ? 59 : 99}
+                          value={Math.floor(p.seconds / d) % (i ? 60 : 100)}
+                          onChange={(e) =>
+                            patch({
+                              seconds:
+                                p.seconds +
+                                (Math.min(i ? 59 : 99, Math.max(0, Math.floor(+e.target.value))) -
+                                  (Math.floor(p.seconds / d) % (i ? 60 : 100))) *
+                                  d,
+                            })
+                          }
+                        />
+                        {'hms'[i]}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {target === 'Speed' && (
+                <label>
+                  Speed ({mi ? 'mph' : 'km/h'})
+                  <input
+                    type="number"
+                    step="any"
+                    value={speed}
+                    onChange={(e) => {
+                      error('');
+                      speedText(e.target.value);
+                    }}
+                  />
+                </label>
+              )}
+            </>
           )}
-          {target === 'Speed' && (
-            <label>
-              Speed ({mi ? 'mph' : 'km/h'})
-              <input
-                type="number"
-                step="any"
-                value={speed}
-                onChange={(e) => {
-                  error('');
-                  speedText(e.target.value);
+          {race && (
+            <div className="line">
+              Plan by
+              <Switch
+                items={['Weeks', 'Event date']}
+                value={byDate ? 'Event date' : 'Weeks'}
+                change={(x) => {
+                  mode(x === 'Event date');
+                  if (x === 'Weeks') patch({ event: add(today, p.weeks * 7) });
                 }}
               />
-            </label>
+            </div>
           )}
-          <div className="line">
-            Plan by
-            <Switch
-              items={['Weeks', 'Event date']}
-              value={byDate ? 'Event date' : 'Weeks'}
-              change={(x) => {
-                mode(x === 'Event date');
-                if (x === 'Weeks') patch({ event: add(today, p.weeks * 7) });
-              }}
-            />
-          </div>
           {byDate && (
             <label>
               Race day
@@ -257,7 +276,8 @@ export function Wizard({
           </div>
           {event && (
             <span>
-              Start {dateLabel(event.start)} · Race {p.event}
+              Start {dateLabel(event.start)} ·{' '}
+              {race ? 'Race ' + p.event : 'Finish ' + event.dates.at(-1)}
             </span>
           )}
         </div>
@@ -266,7 +286,7 @@ export function Wizard({
         <div className="panel stack">
           <h2>Running history</h2>
           <label>
-            Experience
+            Training preference
             <select
               className="plan-select"
               value={p.experience}
@@ -274,7 +294,7 @@ export function Wizard({
             >
               {levels.map((l, i) => (
                 <option key={l} value={i + 1}>
-                  {i + 1} · {l}
+                  {l}
                 </option>
               ))}
             </select>
@@ -315,7 +335,7 @@ export function Wizard({
               onChange={(e) => patch({ hills: e.target.checked })}
             />
           </label>
-          <p>Training history can lower the starting level. Your goal pace never raises it.</p>
+          <p>Start with familiar training. Your recent runs guide how much to do.</p>
         </div>
       )}
       {step === 3 && (
@@ -353,7 +373,9 @@ export function Wizard({
                 aria-pressed={p.long.includes(i)}
                 disabled={!p.caps[i]}
                 onClick={() =>
-                  patch({ long: p.long.includes(i) ? p.long.filter((x) => x !== i) : [...p.long, i] })
+                  patch({
+                    long: p.long.includes(i) ? p.long.filter((x) => x !== i) : [...p.long, i],
+                  })
                 }
               >
                 {p.caps[i] ? 'Long day' : 'Rest'}
@@ -370,22 +392,21 @@ export function Wizard({
               {p.weeks} weeks · {info.dates.start} – {info.dates.dates.at(-1)}
             </p>
           </div>
-          <Row
-            title={distance(p.metres, mi) + ' · ' + p.event}
-            sub={
-              p.seconds
-                ? clock(p.seconds) +
-                  ' finish · ' +
-                  clock((p.seconds * factor) / p.metres) +
-                  ' /' +
-                  unit(mi)
-                : 'Completion goal'
-            }
-          />
-          <Row
-            title={'Track ' + info.runner.level + ' · ' + info.runner.label}
-            sub="Provisional · event performance pending review"
-          />
+          {race && (
+            <Row
+              title={distance(p.metres, mi) + ' · ' + p.event}
+              sub={
+                p.seconds
+                  ? clock(p.seconds) +
+                    ' finish · ' +
+                    clock((p.seconds * factor) / p.metres) +
+                    ' /' +
+                    unit(mi)
+                  : 'Completion goal'
+              }
+            />
+          )}
+          <Row title={info.runner.label} sub="Starting approach · updated as you run" />
           <Row
             title={distance(p.limit, mi) + ' weekly limit'}
             sub={
@@ -394,7 +415,9 @@ export function Wizard({
                 : 'Training paused'
             }
           />
-          <p className="panel">{summary} Goal pace is for reference. Training uses current effort.</p>
+          <p className="panel">
+            {summary} {race && p.seconds > 0 ? 'Training uses current effort.' : ''}
+          </p>
         </>
       )}
       <div className="panel stack">

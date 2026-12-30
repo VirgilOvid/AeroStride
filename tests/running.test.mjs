@@ -177,7 +177,7 @@ test('Event emphasis changes. Goal pace cannot confer fitness. Easy volume domin
 });
 
 test('New runners, interrupted history, uncertain distance, missed days and manual reservations', () => {
-  const noRuns = plan({ metres: 5000, experience: 5 }, []);
+  const noRuns = plan({ metres: 5000, experience: 5, reported: 0 }, []);
   assert.equal(noRuns.runner.level, 1);
   assert.deepEqual([...new Set(ids(noRuns))], ['AS-WALK']);
   assert.equal(

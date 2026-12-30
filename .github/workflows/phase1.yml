@@ -1,7 +1,7 @@
 name: AeroStride checks
 on:
   push:
-    branches: [main]
+    branches: [main, alpha-5]
     paths: ['android/**','core/**','mobile/**','examples/**','package*.json','tsconfig.json','index.html','capacitor.config.json','tests/**','scripts/**','.github/workflows/phase1.yml']
   pull_request:
     branches: [main]
@@ -38,7 +38,7 @@ jobs:
   trial:
     name: Publish private Android trial
     needs: recorder
-    if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private && github.event.head_commit.message == 'Publish AeroStride 0.1.0-alpha.4 Android trial'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private && github.event.head_commit.message == 'Publish AeroStride 0.1.0-alpha.4 Android trial'
     runs-on: ubuntu-latest
     permissions:
       actions: read

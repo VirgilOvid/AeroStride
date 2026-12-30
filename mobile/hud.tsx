@@ -570,7 +570,7 @@ export function Hud({
               </b>
               {pending.track && view === 1 && (
                 <small>
-                  Track {pending.track} · {card.focus}
+                  {card.focus}
                 </small>
               )}
             </div>

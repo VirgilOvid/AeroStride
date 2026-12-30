@@ -4,7 +4,18 @@ import { library, byId } from './catalog.ts';
 import type { Entry, Card } from './catalog.ts';
 import type { Activity } from './progress.ts';
 
+export const programs = {
+  start: 'Start running',
+  return: 'Return to running',
+  fitness: 'General fitness',
+  base: 'Build endurance',
+  race: 'Train for a race',
+} as const;
 export type Plan = {
+  mode?: keyof typeof programs;
+  skipped?: string[];
+  paused?: boolean;
+  fromHistory?: boolean;
   event: string;
   weeks: number;
   metres: number;
@@ -101,7 +112,8 @@ function keyPool(race: Family, phase: Phase, week: number, hills: boolean) {
       ...(race === 'Half' || race === 'Marathon' ? ['AS-EIGHT'] : []),
       ...speed,
     ];
-  if (hills && week % 3 === 1) return ['RUN-THR-07', 'AS-CLIMB', 'AS-HILL', 'RUN-BASE-05', 'AS-ROLL'];
+  if (hills && week % 3 === 1)
+    return ['RUN-THR-07', 'AS-CLIMB', 'AS-HILL', 'RUN-BASE-05', 'AS-ROLL'];
   if (week % 2 === 0)
     return [
       ...(week % 4 === 0 ? ['AS-BUILD', 'RUN-PRG-01'] : ['RUN-THR-02', 'RUN-THR-01']),
@@ -150,7 +162,8 @@ function choices(pool: Candidate[], primary: Candidate, fallback: Candidate[]) {
     );
   const peak = effort(primary.card);
   const others = pool.filter(
-    (x) => x.card.focus === primary.card.focus && smaller(x) && effort(x.card) <= peak && distinct(x),
+    (x) =>
+      x.card.focus === primary.card.focus && smaller(x) && effort(x.card) <= peak && distinct(x),
   );
   const shorter =
     others.find((x) => x.seconds < primary.seconds && x.shape === primary.shape) ??
@@ -161,7 +174,9 @@ function choices(pool: Candidate[], primary: Candidate, fallback: Candidate[]) {
   const result: { label: string; card: Entry }[] = [];
   if (shorter) result.push({ label: 'Shorter', card: shorter.card });
   if (different) result.push({ label: 'Different format', card: different.card });
-  const easy = fallback.filter((x) => smaller(x) && distinct(x)).sort((a, b) => b.seconds - a.seconds);
+  const easy = fallback
+    .filter((x) => smaller(x) && distinct(x))
+    .sort((a, b) => b.seconds - a.seconds);
   if (result.length < 2 && easy.length) {
     const short = easy.find((x) => x.seconds <= primary.seconds * 0.65);
     if (!result.length && short) result.push({ label: 'Short easy run', card: short.card });
@@ -176,7 +191,8 @@ function choices(pool: Candidate[], primary: Candidate, fallback: Candidate[]) {
 }
 // Estimates reserve time and distance together. Never derive training pace from the desired finish.
 export function cost(card: Card, slow: number, fast: number) {
-  const dose = card.workout.status === 'manual' ? compileManual(card.workout) : compile(card.workout);
+  const dose =
+    card.workout.status === 'manual' ? compileManual(card.workout) : compile(card.workout);
   let seconds = 0,
     metres = 0,
     work = 0;
@@ -214,7 +230,13 @@ export function runningPlan(
     dates = calendar(p.event, p.weeks),
     race = family(p.metres);
   const runs = actuals(rows, now);
-  const reliable = runs.filter((a) => a.activeMs > 0 && !a.unknownMs && !a.estimatedMm && a.metres > 0);
+  const reliable = runs.filter(
+    (a) => a.activeMs > 0 && !a.unknownMs && !a.estimatedMm && a.metres > 0,
+  );
+  const eventPlan = !p.mode || p.mode === 'race';
+  const active = p.cleared && !p.paused;
+  const skipped = new Set(p.skipped);
+  // No local observations yet is distinct from a confirmed interruption.
   const runner = intake({
     today,
     experience: p.experience,
@@ -222,11 +244,13 @@ export function runningPlan(
     weeklyLimitM: p.limit,
     daysMonSun: p.caps,
     longDays: p.long,
-    cleared: p.cleared,
-    history: reliable,
+    cleared: active,
+    history: runs.length ? reliable : undefined,
     verifiedEventLevel: check?.verifiedEventLevel,
   });
-  const recent = reliable.filter((a) => epoch(a.day) < now && now - epoch(a.day) <= 28 && a.finished);
+  const recent = reliable.filter(
+    (a) => epoch(a.day) < now && now - epoch(a.day) <= 28 && a.finished,
+  );
   const returning = !recent.some((a) => now - epoch(a.day) <= 7);
   const regular = new Set(recent.map((a) => Math.floor((now - epoch(a.day) - 1) / 7))).size === 4;
   const speeds = recent
@@ -239,24 +263,45 @@ export function runningPlan(
   const count = new Set(recent.map((r) => r.day)).size;
   const novice =
     runner.level === 1 || count < 4 || !speeds.length || returning || !regular || typical < 1.65;
+  const provisional =
+    p.experience >= 2 &&
+    p.reported > 0 &&
+    !regular &&
+    (!runs.length || (recent.length > 0 && !returning && typical >= 1.65)) &&
+    p.mode !== 'start' &&
+    p.mode !== 'return';
   const starting =
     runner.distanceReview ||
     runner.openingWeeklyCeilingM === 0 ||
-    (novice && !regular && recent.every((a) => a.workoutId === 'AS-WALK' || a.workoutId === 'AS-FIRST'));
+    (novice &&
+      !regular &&
+      recent.every((a) => a.workoutId === 'AS-WALK' || a.workoutId === 'AS-FIRST'));
   if (p.days !== undefined && (!Number.isInteger(p.days) || p.days < 1 || p.days > 7))
     throw Error('Running days must be between 1 and 7');
-  const freq = Math.min(
-    p.days ?? 4,
-    novice ? 3 : runner.level === 2 ? 4 : 6,
-    starting ? 3 : Math.max(1, Math.ceil(count / 4)),
-  );
-  const ceiling = starting ? p.limit : runner.openingWeeklyCeilingM;
+  const freq = provisional
+    ? Math.min(p.days ?? 3, 3)
+    : Math.min(
+        p.days ?? 4,
+        novice ? 3 : runner.level === 2 ? 4 : 6,
+        starting ? 3 : Math.max(1, Math.ceil(count / 4)),
+      );
+  const ceiling = provisional
+    ? Math.min(p.limit, p.reported)
+    : starting
+      ? p.limit
+      : runner.openingWeeklyCeilingM;
   const first = epoch(dates.start);
   const block = (t: number) => Math.floor((t - first) / 7);
   const reserved = new Map<number, number>();
   const days: Day[] = dates.dates.map((day, i) => ({
     day,
-    phase: phaseFor(Math.floor(i / 7), p.weeks, race),
+    phase: eventPlan
+      ? phaseFor(Math.floor(i / 7), p.weeks, race)
+      : Math.floor(i / 7) % 4 === 3
+        ? 'Cutback'
+        : i < 14
+          ? 'Foundation'
+          : 'Build',
     role: 'Rest',
     reason: 'Recovery',
     review: false,
@@ -302,7 +347,12 @@ export function runningPlan(
     .map((card) => ({ card, ...cost(card, slow, fast) }));
   const byCard = new Map(candidates.map((x) => [x.card, x]));
   const available = (t: number) =>
-    p.cleared && t >= now && !!p.caps[dow(t)] && !occupied.has(t) && !uncertain.has(monday(t));
+    active &&
+    !skipped.has(new Date(t * 86400000).toISOString().slice(0, 10)) &&
+    t >= now &&
+    !!p.caps[dow(t)] &&
+    !occupied.has(t) &&
+    !uncertain.has(monday(t));
   // For the current alpha, optional mixed long work consumes the week's quality slot.
   const near = (set: Set<number>, t: number, spacing: number) =>
     [...set].some((d) => Math.abs(t - d) < spacing);
@@ -317,7 +367,8 @@ export function runningPlan(
   }
   const last30 = runner.longest30M ?? 0;
   // Plan future weeks from the same baseline. A draft session never becomes evidence.
-  const foundationOnly = p.metres >= 30000 && (novice || (p.weeks <= 4 && last30 < p.metres * 0.6));
+  const foundationOnly =
+    eventPlan && p.metres >= 30000 && (novice || (p.weeks <= 4 && last30 < p.metres * 0.6));
   const phases = { Foundation: 0.83, Build: 1, 'Race specific': 1, Cutback: 0.74, Taper: 0.56 };
   function insert(d: Day, role: Role, week: number) {
     const t = epoch(d.day),
@@ -343,7 +394,14 @@ export function runningPlan(
       ceiling - (used.get(monday(t)) ?? 0),
       ceiling * factor - (reserved.get(week) ?? 0),
     );
-    const distCap = Math.min(remaining, starting ? Infinity : last30 * 1.1);
+    const distCap = Math.min(
+      remaining,
+      provisional
+        ? Math.min(6000, Math.max(1500, ceiling / freq))
+        : starting
+          ? Infinity
+          : last30 * 1.1,
+    );
     const minutes = p.caps[dowIndex];
     const maxDistance = Math.min(
       distCap,
@@ -382,6 +440,22 @@ export function runningPlan(
               'RUN-VO2-01',
             ].includes(x.card.workout.id),
         );
+    } else if (provisional) {
+      // A self-report supports easy running only. Never manufacture past activities.
+      const cycle = (week + dowIndex) % 3;
+      pool = ordered(
+        [
+          ...(p.reported >= 18000
+            ? [cycle === 0 ? 'AS-E25' : cycle === 1 ? 'AS-K4' : 'AS-E20']
+            : []),
+          ...(p.reported >= 10000 ? ['AS-E20', 'AS-K3'] : []),
+          'AS-E15',
+          'AS-K2',
+          'AS-E10',
+          'AS-FIRST',
+          'AS-WALK',
+        ].filter((id, index, a) => a.indexOf(id) === index),
+      );
     } else if (novice) {
       const longest = Math.max(0, ...recent.map((a) => a.activeMs / 60000));
       // Earn each bridge from recorded completions. A future calendar entry earns nothing.
@@ -400,8 +474,16 @@ export function runningPlan(
         'RUN-LR-01',
       ];
       const reached = path.reduce((k, id, i) => (done(id) ? i + 1 : k), 0);
-      // Keep a zero-declared baseline time-first until the runner reviews their mileage.
-      const stage = returning ? 0 : Math.min(starting ? 1 : path.length - 1, reached);
+      // Run/walk programs progress on completed steps. An unknown baseline stays time-first.
+      const guided =
+        p.mode === 'start' || p.mode === 'return' || (p.mode && p.experience === 1 && !p.reported);
+      const stage = guided
+        ? returning
+          ? 1
+          : Math.max(1, Math.min(path.length - 1, reached))
+        : returning
+          ? 0
+          : Math.min(starting ? 1 : path.length - 1, reached);
       const list =
         stage || returning || starting || typical < 1.65
           ? path.slice(0, stage + 1).reverse()
@@ -412,7 +494,8 @@ export function runningPlan(
               : ['RUN-T1-RW-01', 'AS-BRIDGE', 'AS-E20', 'AS-LOOP'];
       pool = ordered(list).filter(
         (x) =>
-          x.card.focus !== 'Long' || (p.long.includes(dowIndex) && !near(longs, t, 7) && toRace > 7),
+          x.card.focus !== 'Long' ||
+          (p.long.includes(dowIndex) && !near(longs, t, 7) && toRace > 7),
       );
       if (pool[0]?.card.focus === 'Long') role = 'Long';
     } else {
@@ -476,7 +559,8 @@ export function runningPlan(
       role === 'Easy' || novice
         ? []
         : candidates.filter(
-            (x) => x.card.focus === 'Easy' && x.card.format === 'Continuous' && x.work === 0 && fits(x),
+            (x) =>
+              x.card.focus === 'Easy' && x.card.format === 'Continuous' && x.work === 0 && fits(x),
           ),
     );
     d.review =
@@ -512,10 +596,13 @@ export function runningPlan(
   }
   for (let w = 0; w < p.weeks; w++) {
     const week = days.slice(w * 7, w * 7 + 7);
-    if (freq >= 3 && !novice) {
-      week.filter((d) => d.phase !== 'Cutback' && d.phase !== 'Taper').some((d) => insert(d, 'Long', w));
+    if (freq >= 3 && !novice && p.mode !== 'start' && p.mode !== 'return') {
+      if (p.mode !== 'fitness')
+        week
+          .filter((d) => d.phase !== 'Cutback' && d.phase !== 'Taper')
+          .some((d) => insert(d, 'Long', w));
       const order = [1, 2, 0, 3, 4, 5, 6];
-      order.some((i) => insert(week[i], 'Quality', w));
+      if (eventPlan || p.mode === 'fitness') order.some((i) => insert(week[i], 'Quality', w));
     }
   }
   for (let w = 0; w < p.weeks; w++) {
@@ -524,7 +611,7 @@ export function runningPlan(
     for (const i of [0, 3, 5, 2, 4, 1, 6]) {
       const d = week[i],
         t = epoch(d.day);
-      if (!demanding.has(t - 1) && epoch(p.event) - t > 1) insert(d, 'Easy', w);
+      if (!demanding.has(t - 1) && (!eventPlan || epoch(p.event) - t > 1)) insert(d, 'Easy', w);
     }
   }
   for (const d of days) {
@@ -533,30 +620,45 @@ export function runningPlan(
     d.reason =
       t < now
         ? 'Past day'
-        : !p.cleared
-          ? 'Training paused'
-          : !p.caps[dow(t)]
-            ? 'Unavailable'
-            : occupied.has(t)
-              ? 'Already scheduled or recorded'
-              : uncertain.has(monday(t))
-                ? 'Review incomplete distance data'
-                : t === epoch(p.event) - 1
-                  ? 'Rest before race day'
-                  : 'Recovery or weekly limit';
+        : skipped.has(d.day)
+          ? 'Skipped'
+          : !active
+            ? 'Training paused'
+            : !p.caps[dow(t)]
+              ? 'Unavailable'
+              : occupied.has(t)
+                ? 'Already scheduled or recorded'
+                : uncertain.has(monday(t))
+                  ? 'Review incomplete distance data'
+                  : t === epoch(p.event) - 1
+                    ? 'Rest before race day'
+                    : 'Recovery or weekly limit';
   }
-  const warning = !p.cleared
+  const warning = !active
     ? 'Training paused'
     : foundationOnly
       ? 'Foundation only. Marathon readiness needs review. Consider a later date or a shorter event.'
-      : starting
-        ? last30
-          ? 'Review recent mileage in Plan before progressing.'
-          : 'History needed. Start with time on feet and review after recording runs.'
-        : race === 'Marathon' && last30 < p.metres * 0.5
-          ? 'Endurance needs review. Current long runs are limited by your recorded history. Reassess your race date as you build.'
-          : !days.some((d) => d.primary) && dates.event > today
-            ? 'No sessions fit the current limits. Review your calendar.'
-            : '';
-  return { days, runner, race, warning, ceiling, budget: (card: Card) => cost(card, slow, fast) };
+      : provisional
+        ? 'Easy runs based on your answers. Recorded runs will refine the plan.'
+        : p.mode === 'start' || p.mode === 'return'
+          ? 'Run at a comfortable effort. Finish two sessions at each step before progressing.'
+          : starting
+            ? last30
+              ? 'Review recent mileage in Plan before progressing.'
+              : 'Start at a comfortable effort. Your plan adapts as you log runs.'
+            : race === 'Marathon' && last30 < p.metres * 0.5
+              ? 'Endurance needs review. Current long runs are limited by your recorded history. Reassess your race date as you build.'
+              : !days.some((d) => d.primary) && dates.event > today
+                ? 'No sessions fit the current limits. Review your calendar.'
+                : '';
+  return {
+    days,
+    runner,
+    race,
+    title: eventPlan ? race : programs[p.mode!],
+    provisional,
+    warning,
+    ceiling,
+    budget: (card: Card) => cost(card, slow, fast),
+  };
 }

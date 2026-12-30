@@ -36,7 +36,7 @@ try {
       .click();
   const tab = (label) => p.locator('nav').getByText(label, { exact: true }).click();
   await p.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
-  await p.goto(url);
+  await p.goto(url + '?demo=1');
   assert.deepEqual(await p.locator('.focus-tile').allTextContents(), [
     'Easy',
     'Long',
@@ -97,6 +97,7 @@ try {
   await p.getByText('run.gpx').waitFor();
   await click(/Save & attach/);
   await tab('Plan');
+  await click(/Edit plan/);
   await click('mi');
   await click('Speed');
   await p.getByLabel('Speed (mph)').fill('8');
@@ -151,7 +152,14 @@ try {
             heartBpm: 142,
             unknownMs: 0,
             estimatedMm: 0,
-            frame: { index: 0, activeMs: 60000, mm: 200000, remaining: 200000, unit: 'mm', done: false },
+            frame: {
+              index: 0,
+              activeMs: 60000,
+              mm: 200000,
+              remaining: 200000,
+              unit: 'mm',
+              done: false,
+            },
           };
         }
         if (method === 'command') {
@@ -178,7 +186,13 @@ try {
   });
   await a.goto(url);
   const tap = (label) => a.getByRole('button', { name: label }).first().click();
-  await a.getByText('Short walk', { exact: true }).waitFor();
+  await a.getByText('Build a plan', { exact: false }).first().waitFor();
+  assert.doesNotMatch(await a.locator('body').innerText(), /5K|Foundation|Aspirant|Short walk/);
+  await tap(/Build a plan/);
+  await tap(/Start running/);
+  await tap(/Start my plan/);
+  await a.locator('nav').getByText('Today', { exact: true }).click();
+  await a.getByText('First jogs', { exact: true }).waitFor();
   await tap(/Open today/);
   await a.getByRole('button', { name: /Start outdoor/ }).waitFor();
   await tap(/^Back$/);
@@ -241,6 +255,121 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log('Android client transport simulation passed');
+  const clean = await screen(360, 740);
+  await clean.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
+  await clean.addInitScript(() => {
+    window.androidBridge = {};
+    let account = '',
+      connected = false,
+      provider = '';
+    window.Capacitor = {
+      PluginHeaders: [{ name: 'StrideServices', methods: [{ name: 'action', rtype: 'promise' }] }],
+      nativePromise: async (_, method, args) => {
+        if (method !== 'action') return {};
+        const { action } = args;
+        const extra = {};
+        if (action === 'signin') account = args.email;
+        if (action === 'signout') {
+          account = '';
+          provider = '';
+          connected = false;
+        }
+        if (action === 'saveCoach') provider = args.provider;
+        if (action === 'coach') {
+          window.sent = args.context;
+          extra.choice = 1;
+        }
+        if (action === 'import' && account && args.source === 'aero') {
+          connected = true;
+          extra.runs = Array.from({ length: 12 }, (_, i) => ({
+            type: 'Run',
+            id: 'r' + i,
+            start_date_local: new Date(Date.UTC(2026, 11, 27 - i * 2)).toISOString(),
+            distance: 8000,
+            moving_time: 2400,
+          }));
+          extra.runs.push({
+            type: 'Ride',
+            id: 'bike',
+            start_date_local: '2026-12-29',
+            distance: 100000,
+            moving_time: 12000,
+          });
+        }
+        return { email: account, linked: connected, provider, model: 'trial', ...extra };
+      },
+    };
+  });
+  const press = (name) => clean.getByRole('button', { name }).first().click();
+  const nav = (name) => clean.locator('nav').getByText(name, { exact: true }).click();
+  const screenText = () => clean.locator('body').innerText();
+  await clean.goto(url);
+  await press(/Explore without/);
+  for (const name of ['Today', 'Calendar', 'Plan']) {
+    await nav(name);
+    assert.doesNotMatch(await screenText(), /5K|Foundation|Aspirant|Short walk|Race day/);
+  }
+  assert.equal(await clean.evaluate(() => localStorage.getItem('stride.1.plan')), null);
+  await nav('Today');
+  await press(/Account & connections/);
+  await clean.getByLabel('Email', { exact: true }).fill('example@example.test');
+  await clean.getByLabel('Password', { exact: true }).fill('sample-password');
+  await press(/Sign in to Aero/);
+  await press(/Import with Aero/);
+  await clean.getByText(/12 running days/).waitFor();
+  await clean.getByLabel('Model ID').fill('trial');
+  await clean.getByLabel(/Personal OpenAI/).fill('sample-key');
+  await press(/Save coach/);
+  await clean.getByText(/Saved on this device/).waitFor();
+  assert.doesNotMatch(
+    await clean.evaluate(() => JSON.stringify(localStorage)),
+    /sample-password|sample-key|example@example.test|bike/,
+  );
+  await press(/^Done$/);
+  await press(/Build a plan/);
+  await press(/Train for a race/);
+  await press(/^10K/);
+  await clean.getByText(/From recent runs/).waitFor();
+  assert.doesNotMatch(await screenText(), /How often/);
+  assert.equal(await clean.evaluate(() => localStorage.getItem('stride.1.plan')), null);
+  await press(/Start my plan/);
+  await clean.getByText('Week 1 / 8').waitFor();
+  await nav('Today');
+  await clean.locator('summary').filter({ hasText: 'AI coach' }).click();
+  await press(/Ask coach/);
+  await clean.getByText('Use for today').waitFor();
+  assert.doesNotMatch(
+    await clean.evaluate(() => window.sent),
+    /sample-|example.test|start_date|lat|lon/,
+  );
+  await nav('Plan');
+  await press(/Pause plan/);
+  await nav('Calendar');
+  assert.equal(await clean.locator('.run-title').count(), 0);
+  await nav('Plan');
+  await press(/Resume plan/);
+  await nav('Calendar');
+  await press(/^Skip$/);
+  await clean.getByText('Skipped', { exact: true }).waitFor();
+  await press(/^Restore$/);
+  await nav('Plan');
+  await press(/Edit plan/);
+  await clean.locator('select').first().selectOption('21097.5');
+  for (let i = 0; i < 3; i++) await press(/Continue/);
+  await press(/Save 8-week/);
+  await clean.reload();
+  await clean.locator('nav').waitFor();
+  assert.match(await screenText(), /Half/);
+  await nav('Plan');
+  clean.once('dialog', (d) => d.accept());
+  await press(/End plan/);
+  assert.equal(await clean.evaluate(() => localStorage.getItem('stride.1.plan')), null);
+  assert.equal(
+    await clean.evaluate(() => JSON.parse(localStorage.getItem('stride.1.imports')).length),
+    12,
+  );
+  assert.deepEqual(errors, []);
+  console.log('Fresh install, skip, account, history, coach, pause, edit and removal passed');
 } finally {
   await browser.close();
   server.httpServer.close();

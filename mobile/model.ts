@@ -4,7 +4,7 @@ import type { Plan } from '../core/running.ts';
 import type { Card } from '../core/catalog.ts';
 export type { Plan, Card };
 export { focuses, library } from '../core/catalog.ts';
-export const levels = ['Aspirant', 'Developing', 'Established', 'Competitive', 'Elite'];
+export { levels } from '../core/intake.ts';
 export const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const scale = (mi: boolean) => (mi ? 1609.344 : 1000);
 export const unit = (mi: boolean) => (mi ? 'mi' : 'km');
@@ -71,7 +71,9 @@ export function manual(
     focus: 'Personal',
     min: 1,
     detail:
-      count > 1 && rest ? (restMetres ? rest + ' m' : clock(rest)) + ' easy between' : 'Open effort',
+      count > 1 && rest
+        ? (restMetres ? rest + ' m' : clock(rest)) + ' easy between'
+        : 'Open effort',
     workout,
   };
 }
@@ -118,7 +120,7 @@ export function validatePlan(p: Plan, today: string, history?: Activity[], obser
     daysMonSun: p.caps,
     longDays: p.long,
     cleared: p.cleared,
-    history,
+    history: history?.some((r) => r.sport === 'run') ? history : undefined,
   });
   return { dates, target, runner };
 }

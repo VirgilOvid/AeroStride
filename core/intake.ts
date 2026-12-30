@@ -44,6 +44,8 @@ export function uniqueRuns(rows:Exposure[]) {
   return [...map.values()];
 }
 
+export const levels=['Run & walk','Easy running','Structured running','Race preparation','Specialized training'] as const;
+
 /** Provisional coaching categories. Training history may limit, never self-promote.
  * An empty import and zero training are distinct. No pace or mileage prescription. */
 export function intake(input:{
@@ -53,7 +55,7 @@ export function intake(input:{
 }) {
   const {experience,reportedWeeklyM,weeklyLimitM,daysMonSun,longDays,verifiedEventLevel}=input;
   const today=epoch(input.today);
-  const levels=["Aspirant","Developing","Established","Competitive","Elite"];
+
   if (![experience,verifiedEventLevel??1].every(x=>Number.isInteger(x)&&x>=1&&x<=5) ||
       ![reportedWeeklyM,weeklyLimitM].every(x=>Number.isFinite(x)&&x>=0) ||
       daysMonSun.length!==7 || daysMonSun.some(x=>!Number.isInteger(x)||x<0||x>1440) ||

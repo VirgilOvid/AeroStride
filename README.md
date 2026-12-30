@@ -3,6 +3,10 @@
 Android running alpha and browser preview, based on [Aero 0.5.5](https://github.com/VirgilOvid/AeroStride/commit/8825298a56bff060cc9c84188eab24d59866adbe).
 AeroStride uses its own application ID, app.aero.stride. The cycling project's signing keys, release workflows and update feeds stay separate.
 
+## Alpha 5 development
+
+See [first launch, account connections and mapping setup](docs/Alpha-5.md). Use the Plan tab to create, edit, pause, resume, switch or end a plan. Use Calendar to skip, move or swap sessions. Previously saved plans are preserved. Clearing a plan leaves recorded runs intact.
+
 ## Running plans
 
 See the [running engine](docs/Running-engine.md) for workout selection, the research behind it, an example 10K plan and current limits. The [handoff review](docs/handoff/review.md) traces all 76 source entries.
@@ -16,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-The React browser client shows a demo with sample history. Open Today to compare the recommended session and available alternatives. In Library, choose Custom to enter a session. Use Calendar to review the schedule or progress. Plan saves a race date, availability, preferred long days and weekly limit. Browser previews advance timed steps and accept manual laps on measured steps. They never add an activity to Progress.
+The React browser client starts with an empty profile. Append `?demo=1` in a fresh browser profile for sample history. Open Today to compare the recommended session and available alternatives. In Library, choose Custom to enter a session. Use Calendar to review the schedule or progress. Plan saves a race date, availability, preferred long days and weekly limit. Browser previews advance timed steps and accept manual laps on measured steps. They never add an activity to Progress.
 
 ```sh
 npm test
@@ -29,7 +33,7 @@ cd android
 
 Set CHROMIUM_PATH for the UI tests if Chrome is outside /usr/bin/google-chrome. The debug APK is in android/app/build/outputs/apk/debug. Each main build uploads a short-lived private test artifact. Debug builds from fresh runners can have different signing keys. Preserve local run data before replacing an installation.
 
-## Android trial · alpha 4
+## Outdoor recorder
 
 Open **Today → Set up outdoor run** for a continuous timed run, or choose repeats. Use **Open outdoor recorder → Setup** to find a paired belt, set an optional work pace or heart-rate cap, and choose screen and map options. Grant precise location for outdoor recording. Activity recognition enables cadence on phones with a step detector.
 
@@ -53,8 +57,8 @@ Open **Today → Set up outdoor run** for a continuous timed run, or choose repe
 | Planning | Provisional intake, unit conversion, 4–30 week calendar, running catalog, event-specific suggestions, time and mileage estimates, substitutions and one manual slot per day | Field validation, verified event performances, goal feasibility, multiple slots and revisions |
 | Recording | Android foreground service, local journal, GPS, optional paired BLE heart rate, recent pace and interval cues | Device verification, calibrated motion fallback in the host, high-rate timing, iOS |
 | Routes | GPX overlay, recorded trace, optional street tiles, course profile and isolated routing client | Authenticated directions, field validation of route matching and GPX export |
-| Progress | Local activity summaries and uncertainty flags | Accounts, cross-device sync, in-app journal removal and forecasts |
+| Progress | Local activity summaries and uncertainty flags | Cross-device plan sync, in-app journal removal and forecasts |
 
-No analytics or cloud sync. On Android, start a suggested session from Today or enter a personal run. Library and Calendar previews cannot create recordings. Mixed sessions have estimated budgets. Review time and distance before starting.
+No analytics or automatic cloud sync. Optional account access, recent activity import and coaching are described above. On Android, start a suggested session from Today or enter a personal run. Library and Calendar previews cannot create recordings. Mixed sessions have estimated budgets. Review time and distance before starting.
 
 See the [UI contract](docs/UI-contract.md) and [roadmap](docs/roadmap.csv).
