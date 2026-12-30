@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { ROUTE_LOOPS, park } from './illustrations';
+import { registerPlugin } from '@capacitor/core';
+import { api, type Status } from './connections';
+import { profile } from '../core/telemetry';
+import { CourseCanvas } from './course-canvas';
 import { distance } from './model';
-import { CTA, Switch, Stats } from './widgets';
+import { CTA, Stats } from './widgets';
 export type Route = {
   name: string;
   distKm: number;
-  pts: number[][];
-  geo?: Fix[];
+  geo: Fix[];
+  pins?: Fix[];
   elev: number[];
   gainM: number | null;
-  source: 'sample' | 'sketch' | 'gpx';
+  source: 'manual' | 'routed' | 'loop' | 'gpx';
 };
 export type Fix = { lat: number; lon: number; gap: boolean };
-export const sample: Route = { ...ROUTE_LOOPS[8][0], source: 'sample' };
 function project(points: Fix[]) {
   const c = Math.cos((points[0].lat * Math.PI) / 180);
   const x = points.map((p) => p.lon * c),
@@ -71,7 +73,6 @@ export function parseGpx(xml: string, name: string): Route {
     source: 'gpx',
     name,
     distKm,
-    pts: project(fixes),
     geo: fixes,
     elev,
     gainM: elev.length
@@ -79,157 +80,280 @@ export function parseGpx(xml: string, name: string): Route {
       : null,
   };
 }
-export function MapView({
-  route: r,
-  at = 0,
-  draw,
-}: {
-  route: Route;
-  at?: number;
-  draw?: (p: number[]) => void;
-}) {
-  const selected = r.pts[at];
-  return (
-    <svg
-      viewBox="0 0 390 340"
-      className="map"
-      aria-label="Route outline"
-      onClick={(e) => {
-        if (!draw) return;
-        const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-          e.currentTarget.getScreenCTM()!.inverse(),
-        );
-        draw([Math.round(p.x), Math.round(p.y)]);
-      }}
-    >
-      {r.source !== 'gpx' && park}
-      {r.source === 'sample' ? (
-        r.pts
-          .slice(1)
-          .map(([x, y], i) => (
-            <line
-              key={i}
-              x1={r.pts[i][0]}
-              y1={r.pts[i][1]}
-              x2={x}
-              y2={y}
-              strokeWidth="4"
-              stroke={
-                r.elev[i + 1] - r.elev[i] > 20
-                  ? '#e83b2e'
-                  : r.elev[i + 1] > r.elev[i]
-                    ? '#f28b82'
-                    : '#5b9bff'
-              }
-            />
-          ))
-      ) : (
-        <polyline points={r.pts.join(' ')} stroke="#5b9bff" fill="none" strokeWidth="3" />
-      )}
-      {r.source === 'sketch' &&
-        r.pts.map(([x, y], i) => <rect key={i} x={x - 3} y={y - 3} width={6} height={6} fill="white" />)}
-      {selected && (
-        <rect
-          x={selected[0] - 5}
-          y={selected[1] - 5}
-          width={10}
-          height={10}
-          fill="#fff"
-          stroke="#e83b2e"
-          strokeWidth={2}
-        />
-      )}
-    </svg>
-  );
+const maps = registerPlugin<{
+  show: (data: { edit: boolean; coords: number[][] }) => Promise<{ points?: Fix[] }>;
+}>('StrideMap');
+const pair = (p: Fix) => [p.lon, p.lat];
+function manual(pins: Fix[], name = 'My route'): Route {
+  const metres = profile({ geo: pins, elev: [] })?.total ?? 0;
+  return { name, geo: pins, pins, elev: [], gainM: null, distKm: metres / 1000, source: 'manual' };
+}
+function fromServer(data: Status['route'], pins: Fix[], loop: boolean): Route {
+  if (
+    !data ||
+    data.provider !== 'openrouteservice' ||
+    !Array.isArray(data.points) ||
+    data.points.length < 2 ||
+    data.points.length > 20000 ||
+    !Number.isFinite(data.metres) ||
+    data.metres <= 0 ||
+    data.points.some(
+      (p) =>
+        !Array.isArray(p) ||
+        p.length < 2 ||
+        p.length > 3 ||
+        !p.every(Number.isFinite) ||
+        Math.abs(p[0]) > 180 ||
+        Math.abs(p[1]) > 90,
+    )
+  )
+    throw Error('Invalid course. Keep your points and retry.');
+  const geo = data.points.map(([lon, lat]) => ({ lon, lat, gap: false }));
+  if (!profile({ geo, elev: [] })) throw Error('No usable route.');
+  return {
+    name: loop ? 'My loop' : 'My route',
+    source: loop ? 'loop' : 'routed',
+    pins: loop ? [pins[0]] : pins,
+    geo,
+    elev: data.points.every((p) => p.length === 3) ? data.points.map((p) => p[2]) : [],
+    distKm: data.metres / 1000,
+    gainM: data.ascentM !== null && Number.isFinite(data.ascentM) ? Math.round(data.ascentM) : null,
+  };
 }
 export function Routes({
   saved,
   save,
   mi,
+  services,
 }: {
   saved: Route | null;
   save: (r: Route | null) => void;
   mi: boolean;
+  services: Status;
 }) {
-  const [r, set] = useState(saved || sample),
+  const [r, set] = useState(saved),
     [at, scrub] = useState(0),
-    [err, error] = useState('');
-  const update = (v: Route) => {
+    [err, error] = useState(''),
+    [busy, wait] = useState(''),
+    [lat, latitude] = useState(''),
+    [lon, longitude] = useState(''),
+    [streets, show] = useState(false),
+    [consent, permit] = useState(false),
+    [target, length] = useState(mi ? '3' : '5'),
+    [variant, next] = useState(0);
+  const pins = r?.pins ?? [],
+    edit = r?.source === 'manual',
+    routed = r?.source === 'routed' || r?.source === 'loop';
+  const valid = !!r && r.distKm > 0 && r.geo.length >= 2;
+  const lo = r?.elev.length ? Math.min(...r.elev) : 0,
+    span = Math.max(1, Math.max(...(r?.elev ?? [])) - lo);
+  function update(course: Route | null) {
+    set(course);
     scrub(0);
-    set(v);
     error('');
-  };
-  const sketch = (pts: number[][]) =>
-    update({ name: 'Route sketch', source: 'sketch', pts, elev: [], distKm: 0, gainM: null });
-  const lo = Math.min(...r.elev),
-    span = Math.max(1, Math.max(...r.elev) - lo);
+  }
+  function change(points: Fix[]) {
+    if (points.length > 30) {
+      error('Use up to 30 pins.');
+      return;
+    }
+    update(manual(points, r?.name));
+  }
+  function start(a: number, b: number) {
+    if (!(Math.abs(a) <= 85 && Math.abs(b) <= 180)) {
+      error('Check the latitude (±85) and longitude (±180).');
+      return;
+    }
+    update(manual([{ lat: a, lon: b, gap: false }]));
+    next(0);
+  }
+  async function run(task: string, fn: () => Promise<void>) {
+    if (busy) return;
+    wait(task);
+    error('');
+    try {
+      await fn();
+    } catch (e) {
+      error(e instanceof Error ? e.message : 'Could not complete this request.');
+    } finally {
+      wait('');
+    }
+  }
+  function locate() {
+    run('Finding your position…', async () => {
+      try {
+        const f = await new Promise<GeolocationPosition>((ok, no) =>
+          navigator.geolocation.getCurrentPosition(ok, no, {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 10000,
+          }),
+        );
+        start(f.coords.latitude, f.coords.longitude);
+        if (f.coords.accuracy > 80) error('Approximate location. Check the start before saving.');
+      } catch {
+        throw Error('No location fix. Allow location access or enter coordinates.');
+      }
+    });
+  }
+  function online(loop: boolean) {
+    if (!services.routing || !services.email || !consent || !pins.length) return;
+    run(loop ? 'Looking for a loop…' : 'Finding paths…', async () => {
+      const metres = Math.round(Number(target) * (mi ? 1609.344 : 1000));
+      if (loop && (!Number.isInteger(metres) || metres < 500 || metres > 100000))
+        throw Error(
+          'Choose a distance from ' + distance(500, mi) + ' to ' + distance(100000, mi) + '.',
+        );
+      const spec = loop ? { origin: pair(pins[0]), metres, variant } : { points: pins.map(pair) };
+      if (loop) next((variant + 1) % 10000);
+      const answer = await api.action({ action: 'route', spec: JSON.stringify(spec) });
+      const course = fromServer(answer.route, pins, loop);
+      if (r?.name && r.name !== 'My route') course.name = r.name;
+      update(course);
+    });
+  }
+  function google() {
+    if (!r || !services.maps) return;
+    run('Opening Google Maps…', async () => {
+      const result = await maps.show({ edit, coords: r.geo.map(pair) });
+      if (edit && result.points?.length) change(result.points);
+    });
+  }
   return (
-    <>
-      <div className="panel line">
-        <Switch
-          items={['Loop', 'Draw']}
-          value={r.source === 'gpx' ? '' : r.source === 'sample' ? 'Loop' : 'Draw'}
-          change={(v) => (v === 'Loop' ? update(sample) : sketch([]))}
-        />
-        <label className="btn-flat">
-          Import GPX
-          <input
-            className="file"
-            type="file"
-            accept=".gpx"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              e.target.value = '';
-              try {
-                if (f.size > 5000000) throw Error();
-                update(parseGpx(await f.text(), f.name));
-              } catch {
-                error('Use a single GPX track segment or route up to 5 MB and 20,000 points.');
-              }
-            }}
-          />
-        </label>
-      </div>
-      <MapView
-        route={r}
-        at={at}
-        draw={r.source === 'sketch' ? (p) => sketch([...r.pts, p]) : undefined}
-      />
+    <section className="courses">
       <div className="panel stack">
-        {r.source === 'sample' && (
-          <div className="line">
-            {([5, 8, 12, 18] as const).map((d) => (
-              <button
-                key={d}
-                className="btn-flat"
-                aria-pressed={ROUTE_LOOPS[d].some((v) => v.name === r.name)}
-                onClick={() => {
-                  const variants = ROUTE_LOOPS[d];
-                  update({
-                    ...variants[(variants.findIndex((v) => v.name === r.name) + 1) % variants.length],
-                    source: 'sample',
-                  });
+        <div className="line">
+          <h2>{r ? 'Course details' : 'Choose a start'}</h2>
+          {r && (
+            <button
+              className="link"
+              disabled={!!busy}
+              onClick={() => {
+                update(null);
+                show(false);
+                permit(false);
+              }}
+            >
+              New route
+            </button>
+          )}
+        </div>
+        {!r && (
+          <>
+            <p>
+              Start where you are, enter a point on the map or load a saved course. Your location
+              stays on this device until you choose an online map or route.
+            </p>
+            <CTA text="Use my location" disabled={!!busy} onClick={locate} />
+            <details>
+              <summary>Enter coordinates</summary>
+              <form
+                className="coords"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (lat.trim() && lon.trim()) start(Number(lat), Number(lon));
                 }}
               >
-                {distance(d * 1000, mi)}
+                <label>
+                  Latitude
+                  <input
+                    required
+                    value={lat}
+                    placeholder="38.00"
+                    onChange={(e) => latitude(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Longitude
+                  <input
+                    required
+                    value={lon}
+                    placeholder="−78.00"
+                    onChange={(e) => longitude(e.target.value.replace('−', '-'))}
+                  />
+                </label>
+                <button className="btn-flat" disabled={!!busy}>
+                  Set start
+                </button>
+              </form>
+            </details>
+            {saved && (
+              <button className="link" disabled={!!busy} onClick={() => update(saved)}>
+                Back to {saved.name}
               </button>
-            ))}
+            )}
+          </>
+        )}
+        {r && (
+          <div className="line">
+            <b className="route-title">{r.name}</b>
+            <small className="label-row">
+              {{ gpx: 'GPX', manual: 'STRAIGHT LINES', routed: 'PATHS', loop: 'LOOP' }[r.source]}
+            </small>
           </div>
         )}
-        <div className="line">
-          <b>{r.name}</b>
-          <small>{r.source === 'gpx' ? 'GPX · local' : 'Illustration only'}</small>
-        </div>
-        {r.source === 'sketch' ? (
-          <div className="line">
-            <p>Tap to add waypoints · {r.pts.length}</p>
-            <button className="btn-flat" onClick={() => sketch(r.pts.slice(0, -1))}>
-              Undo
-            </button>
-          </div>
-        ) : (
-          <>
+        {!r && (
+          <label className="btn-flat">
+            Import GPX <span>↑</span>
+            <input
+              className="file"
+              type="file"
+              disabled={!!busy}
+              accept=".gpx"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                run('Reading GPX…', async () => {
+                  try {
+                    if (file.size > 5000000) throw Error();
+                    update(parseGpx(await file.text(), file.name));
+                  } catch {
+                    throw Error(
+                      'Use a single GPX track segment or route up to 5 MB and 20,000 points.',
+                    );
+                  }
+                });
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {r && (
+        <>
+          <CourseCanvas
+            key={[r.source, r.geo[0].lon, r.geo[0].lat].join('/')}
+            points={r.geo}
+            pins={edit ? pins : [r.geo[0], r.geo.at(-1)!]}
+            cursor={r.elev.length ? r.geo[at] : undefined}
+            streets={streets}
+            draw={edit && !busy ? (f) => change([...pins, f]) : undefined}
+          />
+          <div className="panel stack">
+            {edit && (
+              <div className="line">
+                <small>Drag to pan · Tap to add pins</small>
+                <button
+                  className="btn-flat"
+                  disabled={!!busy || pins.length < 2}
+                  onClick={() => change(pins.slice(0, -1))}
+                >
+                  Undo
+                </button>
+              </div>
+            )}
+            <label className="permission">
+              <input type="checkbox" checked={streets} onChange={(e) => show(e.target.checked)} />
+              Show streets · Share this area with OpenStreetMap
+            </label>
+            {services.maps && (
+              <>
+                <button className="btn-flat" disabled={!!busy} onClick={google}>
+                  {edit ? 'Edit pins' : 'View course'} in Google Maps
+                </button>
+                <small>Opening Google Maps shares the displayed area with Google.</small>
+              </>
+            )}
             {r.elev.length > 0 && (
               <div className="profile">
                 <svg viewBox="0 0 320 58" preserveAspectRatio="none">
@@ -238,7 +362,10 @@ export function Routes({
                     points={
                       '0,58 ' +
                       r.elev
-                        .map((h, i) => [(320 * i) / (r.elev.length - 1), 54 - ((h - lo) / span) * 48])
+                        .map((h, i) => [
+                          (320 * i) / (r.elev.length - 1),
+                          54 - ((h - lo) / span) * 48,
+                        ])
                         .join(' ') +
                       ' 320,58'
                     }
@@ -259,24 +386,116 @@ export function Routes({
                 [mi ? 'Miles' : 'Km', distance(r.distKm * 1000, mi).split(' ')[0]],
                 ['Gain', r.gainM === null ? '—' : r.gainM + ' m'],
                 ['Elev.', r.elev.length ? Math.round(r.elev[at]) + ' m' : '—'],
-                ['Points', r.pts.length],
+                [edit ? 'Pins' : 'Points', r.geo.length],
               ]}
+            />
+            {edit && (
+              <p>
+                Distance follows straight lines between pins. Check road crossings and access before
+                you run.
+              </p>
+            )}
+            {routed && (
+              <>
+                <a
+                  className="route-credit"
+                  href="https://creativecommons.org/licenses/by-sa/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  © openrouteservice.org by HeiGIT · © OpenStreetMap contributors · CC BY-SA 4.0
+                </a>
+                <button className="btn-flat" disabled={!!busy} onClick={() => change(pins)}>
+                  Return to pins
+                </button>
+              </>
+            )}
+            {(edit || r.source === 'loop') &&
+              (services.routing ? (
+                services.email ? (
+                  <>
+                    <label className="permission">
+                      <input
+                        type="checkbox"
+                        disabled={!!busy}
+                        checked={consent}
+                        onChange={(e) => permit(e.target.checked)}
+                      />
+                      Allow AeroStride to verify my Aero sign-in and send the selected pins to
+                      HeiGIT for online routes.
+                    </label>
+                    {pins.length > 1 ? (
+                      <button
+                        className="btn-flat"
+                        disabled={!consent || !!busy}
+                        onClick={() => online(false)}
+                      >
+                        Follow paths
+                      </button>
+                    ) : (
+                      <div className="line">
+                        <label>
+                          Loop ({mi ? 'mi' : 'km'}){' '}
+                          <input
+                            aria-label="Loop distance"
+                            type="number"
+                            step="0.1"
+                            value={target}
+                            onChange={(e) => length(e.target.value)}
+                            disabled={!!busy}
+                          />
+                        </label>
+                        <button
+                          className="btn-flat"
+                          disabled={!consent || !!busy}
+                          onClick={() => online(true)}
+                        >
+                          {edit ? 'Find loop' : 'Another loop'}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p>Sign in to Aero to find loops or follow paths.</p>
+                )
+              ) : (
+                <p>Online loops and path routing are unavailable in this build.</p>
+              ))}
+          </div>
+        </>
+      )}
+      <div className="panel stack">
+        {busy && (
+          <p role="status" className="status">
+            {busy}
+          </p>
+        )}
+        {err && <p role="alert">{err}</p>}
+        {valid && (
+          <>
+            <label>
+              Route name
+              <input
+                className="course-name"
+                disabled={!!busy}
+                maxLength={72}
+                value={r.name}
+                onChange={(e) => set({ ...r, name: e.target.value })}
+              />
+            </label>
+            <CTA
+              text="Save & attach route"
+              disabled={!!busy || !r.name.trim()}
+              onClick={() => save({ ...r, name: r.name.trim() })}
             />
           </>
         )}
-        <p>
-          {r.source === 'gpx'
-            ? 'Local outline only. Elevation uses the GPX file.'
-            : 'Sample map only. Import a GPX for a measured outline. Tap a distance again to cycle loops.'}
-        </p>
-        {err && <p role="alert">{err}</p>}
-        <CTA text="Save & attach route" disabled={r.pts.length < 2} onClick={() => save(r)} />
         {saved && (
-          <button className="link" onClick={() => save(null)}>
+          <button className="link" disabled={!!busy} onClick={() => save(null)}>
             Remove saved route
           </button>
         )}
       </div>
-    </>
+    </section>
   );
 }

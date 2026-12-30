@@ -80,13 +80,20 @@ try {
   await click('☆ Favorite');
   await click('Favorites');
   await tab('Routes');
-  await click('Draw');
+  await p.context().grantPermissions(['geolocation']);
+  await p.context().setGeolocation({ latitude: 38, longitude: -78, accuracy: 5 });
+  await click(/Use my location/);
   const map = p.locator('svg.map');
   for (const x of [80, 180, 250]) await map.click({ position: { x, y: 120 } });
   await click('Undo');
   await click('Save & attach route →');
-  await p.getByText(/Route sketch/).waitFor();
+  await p.getByText(/My route/).waitFor();
+  const route = await p.evaluate(() => JSON.parse(localStorage.getItem('stride.1.route')));
+  assert.equal(route.geo.length, 3);
+  assert.equal(route.geo[0].lon, -78);
+  assert.ok(route.distKm > 0.1 && route.distKm < 2);
   await tab('Routes');
+  await click('New route');
   await p.locator('[type=file]').setInputFiles({
     name: 'run.gpx',
     mimeType: 'application/gpx+xml',
@@ -131,6 +138,76 @@ try {
     }
   }
   console.log('Mobile navigation, previews, GPX, scheduling and local persistence passed');
+  const q = await screen(350, 780);
+  await q.addInitScript(() => {
+    window.androidBridge = {};
+    window.asks = [];
+    window.Capacitor = {
+      PluginHeaders: [
+        { name: 'StrideServices', methods: [{ name: 'action', rtype: 'promise' }] },
+        { name: 'StrideMap', methods: [{ name: 'show', rtype: 'promise' }] },
+      ],
+      nativePromise: async (_, method, args) => {
+        if (method === 'show')
+          return {
+            points: [
+              { lat: 38, lon: -78, gap: false },
+              { lat: 38.01, lon: -78, gap: false },
+            ],
+          };
+        if (args.action === 'route') {
+          const spec = JSON.parse(args.spec);
+          window.asks.push(spec);
+          if (spec.variant === 1) throw Error('Route limit reached');
+          return {
+            route: {
+              metres: spec.metres ?? 1100,
+              provider: 'openrouteservice',
+              points: spec.points ?? [
+                [-78, 38, 104],
+                [-78, 38.0225, 144],
+                [-78, 38, 104],
+              ],
+              ascentM: 40,
+            },
+          };
+        }
+        return { email: 'a@example.org', maps: true, routing: true };
+      },
+    };
+  });
+  await q.goto(url);
+  await q.getByRole('button',{name:/Explore without/}).click();
+  await q.locator('nav').getByText('Routes').click();
+  await q.getByText('Enter coordinates').click();
+  await q.getByLabel('Latitude').fill('38');
+  await q.getByLabel('Longitude').fill('-78');
+  const pickRoute = (name) => q.getByRole('button', { name }).first().click();
+  await pickRoute('Set start');
+  assert.equal(await q.getByRole('button', { name: 'Find loop' }).isDisabled(), true);
+  assert.deepEqual(await q.evaluate(() => window.asks), []);
+  await q.getByLabel(/Allow AeroStride/).check();
+  await pickRoute('Find loop');
+  await q.getByLabel('Elevation cursor').waitFor();
+  await pickRoute('Another loop');
+  await q.getByRole('alert').waitFor();
+  assert.equal(await q.getByLabel('Elevation cursor').count(), 1);
+  await pickRoute('Return to pins');
+  await pickRoute('Edit pins in Google Maps');
+  await pickRoute('Follow paths');
+  await q.getByText(/© openrouteservice/).waitFor();
+  assert.deepEqual(await q.evaluate(() => window.asks), [
+    { origin: [-78, 38], metres: 5000, variant: 0 },
+    { origin: [-78, 38], metres: 5000, variant: 1 },
+    {
+      points: [
+        [-78, 38],
+        [-78, 38.01],
+      ],
+    },
+  ]);
+  await q.close();
+  console.log('Route consent, loops, provider failures and native pin editing passed');
   const a = await screen(390, 844);
   // Exercise the real Capacitor JS client with a simulated device transport.
   await a.addInitScript(() => {

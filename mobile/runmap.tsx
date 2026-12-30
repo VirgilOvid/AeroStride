@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
 import { world, clamp } from '../core/telemetry';
 import type { Route, Fix } from './routes';
-import { MapView } from './routes';
 import { distance } from './model';
 import type { profile } from '../core/telemetry';
 type Profile = NonNullable<ReturnType<typeof profile>>;
@@ -26,7 +25,8 @@ function drawing(route: Route | null, fixes: Fix[], size: number[], follow: bool
   }
   const fit = Math.floor(
     Math.log2(
-      Math.min(Math.max(10, w - 44) / (r - l || 1e-9), Math.max(10, h - 62) / (b - t || 1e-9)) / 256,
+      Math.min(Math.max(10, w - 44) / (r - l || 1e-9), Math.max(10, h - 62) / (b - t || 1e-9)) /
+        256,
     ),
   );
   const z = clamp((follow && head ? 16 : Math.min(fit, 16)) + zoom, 1, 18);
@@ -34,7 +34,10 @@ function drawing(route: Route | null, fixes: Fix[], size: number[], follow: bool
     [cx, cy] = follow && head ? head : [(l + r) / 2, (t + b) / 2];
   const left = cx * scale - w / 2,
     top = cy * scale - h / 2 - 6;
-  const screen = ([x, y]: number[]) => [+(x * scale - left).toFixed(1), +(y * scale - top).toFixed(1)];
+  const screen = ([x, y]: number[]) => [
+    +(x * scale - left).toFixed(1),
+    +(y * scale - top).toFixed(1),
+  ];
   const line = (points: number[][], live = false) =>
     points.map((p, i) => (!i || (live && fixes[i].gap) ? 'M' : 'L') + screen(p).join(' ')).join('');
   const tiles = [];
@@ -144,7 +147,12 @@ export function RunMap({
               {model.arrow && (
                 <g transform={'translate(' + model.arrow.join(' ') + ')'}>
                   <circle r="12" fill="#2166f577" />
-                  <circle r="5.5" fill={fresh ? '#fff' : '#a1a1aa'} stroke="#2166f5" strokeWidth="2" />
+                  <circle
+                    r="5.5"
+                    fill={fresh ? '#fff' : '#a1a1aa'}
+                    stroke="#2166f5"
+                    strokeWidth="2"
+                  />
                   {fresh && model.angle !== null && (
                     <path
                       transform={'rotate(' + model.angle + ')'}
@@ -185,22 +193,22 @@ export function RunMap({
               </button>
             </div>
           </>
-        ) : !live && route ? (
-          <div className="geo-sample">
-            <MapView route={route} />
-          </div>
         ) : (
           <div className="geo-empty">Waiting for GPS</div>
         )}
         <span className="geo-label">
           {caption}
+          {(route?.source === 'routed' || route?.source === 'loop') && (
+            <small style={{ display: 'block' }}>
+              © openrouteservice.org by HeiGIT · © OpenStreetMap contributors
+            </small>
+          )}
           {remain}
-          {!live && !route?.geo ? ' · illustration' : ''}
         </span>
       </div>
       <div className="geo-strip">
         {heights.length > 0 && (
-          <svg viewBox="0 0 120 24" aria-label="GPX elevation">
+          <svg viewBox="0 0 120 24" aria-label="Course elevation">
             <polyline
               fill="none"
               stroke="currentColor"
@@ -215,14 +223,15 @@ export function RunMap({
             ? 'Tiles unavailable'
             : climb
               ? (climb.offset
-                  ? 'Climb in ' + (mi ? Math.round(climb.offset * 3.28084) + ' ft' : climb.offset + ' m')
+                  ? 'Climb in ' +
+                    (mi ? Math.round(climb.offset * 3.28084) + ' ft' : climb.offset + ' m')
                   : 'Climbing') +
                 ' · ' +
                 pct(climb.grade)
               : matched?.grade != null
                 ? 'Grade · ' + pct(matched.grade)
                 : profile
-                  ? 'GPX · ' + distance(profile.total, mi)
+                  ? 'Course · ' + distance(profile.total, mi)
                   : !live
                     ? 'Route preview'
                     : fresh

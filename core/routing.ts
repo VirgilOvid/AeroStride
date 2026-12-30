@@ -35,7 +35,7 @@ export function routeClient({key,perMinute=40,perDay=2000,perPerson=20,request=f
     const obj=await response.json();
     const feature=obj?.features?.[0], geometry=feature?.geometry, coords=geometry?.coordinates;
     const summary=feature?.properties?.summary;
-    if (geometry?.type!=="LineString" || !Array.isArray(coords) || coords.length<2 ||
+    if (geometry?.type!=="LineString" || !Array.isArray(coords) || coords.length<2 || coords.length>20000 ||
         !coords.every(validPoint)||!Number.isFinite(summary?.distance)||summary.distance<=0)
       throw Error("invalid route geometry");
     const gain=(n:unknown)=>typeof n==="number"&&Number.isFinite(n)&&n>=0?n:null;
@@ -47,10 +47,15 @@ export function routeClient({key,perMinute=40,perDay=2000,perPerson=20,request=f
   }
   return {
     segment:(owner:string,from:Point,to:Point)=>directions(owner,[from,to]),
-    async loop(owner:string,origin:Point,length:number) {
+    async path(owner:string,points:Point[]) {
+      if(!Array.isArray(points)||points.length<2||points.length>30) throw Error("invalid route");
+      return directions(owner,points);
+    },
+    async loop(owner:string,origin:Point,length:number,variant=0) {
+      if(!Number.isSafeInteger(variant)||variant<0||variant>9999)throw Error("invalid route");
       if(!Number.isFinite(length)||length<100||length>100000) throw Error("loop distance");
       for (const seed of [17,31,47]) {
-        const result=await directions(owner,[origin],{length:Math.round(length),seed});
+        const result=await directions(owner,[origin],{length:Math.round(length),seed:seed+variant*53});
         if(Math.abs(result.metres-length)<=length*0.12) return result;
       }
       throw Error("No close loop. Adjust distance or draw manually.");

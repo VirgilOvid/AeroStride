@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle saved) {
         registerPlugin(StrideRecorder.class);
         registerPlugin(StrideServices.class);
+        registerPlugin(StrideMap.class);
         super.onCreate(saved);
     }
 }

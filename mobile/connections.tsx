@@ -5,7 +5,10 @@ import { baseline, runningHistory, type Imported } from '../core/history';
 import { add, local, type Card, total, distance } from './model';
 import { CTA, Switch } from './widgets';
 
-type Status = {
+export type Status = {
+  maps?: boolean;
+  routing?: boolean;
+  route?: { points: number[][]; metres: number; ascentM: number | null; provider: string };
   email: string;
   linked: boolean;
   provider: string;
@@ -14,7 +17,7 @@ type Status = {
   choice?: number;
   runs?: unknown[];
 };
-const api = registerPlugin<{ action: (args: Record<string, string>) => Promise<Status> }>(
+export const api = registerPlugin<{ action: (args: Record<string, string>) => Promise<Status> }>(
   'StrideServices',
 );
 export function useServices() {

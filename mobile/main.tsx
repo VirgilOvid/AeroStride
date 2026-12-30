@@ -28,7 +28,7 @@ import { Connections, useServices, Coach } from './connections';
 import { icons } from './illustrations';
 import { CTA, Featured, Row, Stats, Switch } from './widgets';
 import { Wizard } from './plan';
-import { Route, Routes, sample } from './routes';
+import { Route, Routes } from './routes';
 import { Hud } from './hud';
 import { Pending, android } from './recorder';
 import { useSaved, load, store } from './storage';
@@ -100,7 +100,8 @@ function App() {
     [pick, select] = useState('');
   useEffect(() => select(''), [today]);
   const [fav, stars] = useSaved<string[]>('favorites', []);
-  const [route, attach] = useSaved<Route | null>('route', example ? sample : null);
+  const [storedRoute, attach] = useSaved<Route | null>('route', null);
+  const route = storedRoute?.geo?.length ? storedRoute : null;
   const [page, week] = useState(0),
     [mode, view] = useState('Schedule');
   const [pending, open] = useState<Pending | null>(null);
@@ -575,8 +576,8 @@ function App() {
                       title={route ? 'Attached route' : 'Choose a route'}
                       sub={
                         route
-                          ? route.name + (route.source === 'gpx' ? ' · GPX' : ' · Illustration')
-                          : 'Draw, explore loops or import GPX'
+                          ? route.name + ' · ' + distance(route.distKm * 1000, mi)
+                          : 'Use GPS, draw a route or import GPX'
                       }
                       onClick={() => go('Routes')}
                     />
@@ -875,6 +876,7 @@ function App() {
                   ))}
                 {tab === 'Routes' && (
                   <Routes
+                    services={service.services}
                     saved={route}
                     save={(r) => {
                       attach(r);

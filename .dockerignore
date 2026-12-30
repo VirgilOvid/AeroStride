@@ -1,0 +1,8 @@
+**
+!package.json
+!core/
+core/**
+!core/routing.ts
+!server/
+server/**
+!server/routes.mjs

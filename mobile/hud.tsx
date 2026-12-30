@@ -850,7 +850,7 @@ export function Hud({
                 </label>
                 {invalid && <p>Use m:ss for pace and a whole number for HR, or leave blank.</p>}
                 <p>
-                  Optional. Compare measured pace with your target ±{mi ? 8 : 5} s/{unit(mi)}. GPX
+                  Optional. Compare measured pace with your target ±{mi ? 8 : 5} s/{unit(mi)}. Course
                   grade-adjusted pace is an estimate. The HR cap is a visual reminder.
                 </p>
                 <label>

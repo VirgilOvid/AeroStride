@@ -1,8 +1,8 @@
 name: AeroStride checks
 on:
   push:
-    branches: [main, alpha-5]
-    paths: ['android/**','core/**','mobile/**','examples/**','package*.json','tsconfig.json','index.html','capacitor.config.json','tests/**','scripts/**','.github/workflows/phase1.yml']
+    branches: [main, alpha-6]
+    paths: ['server/**','Dockerfile','railway.toml','android/**','core/**','mobile/**','examples/**','package*.json','tsconfig.json','index.html','capacitor.config.json','tests/**','scripts/**','.github/workflows/phase1.yml']
   pull_request:
     branches: [main]
 permissions:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   recorder:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,18 +26,18 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:ui
-      - run: ./gradlew --no-daemon :recorder:assembleDebug :app:assembleDebug
+      - name: Build isolated debug APK
+        run: ./gradlew --no-daemon :recorder:assembleDebug :app:assembleDebug
         working-directory: android
         env:
-          ORG_GRADLE_PROJECT_alpha5SideBySide: ${{ github.ref == 'refs/heads/alpha-5' }}
-      - name: Verify the isolated trial and print the public signing fingerprint
-        if: github.ref == 'refs/heads/alpha-5'
+          STRIDE_ROUTING_URL: ${{ github.event_name == 'push' && vars.STRIDE_ROUTING_URL || '' }}
+      - name: Verify debug identity and signature
         run: |
           tools=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n1)
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           "$tools" dump badging "$apk" > "$RUNNER_TEMP/stride-app.txt"
-          grep -F "package: name='app.aero.stride.alpha5'" "$RUNNER_TEMP/stride-app.txt"
-          grep -F "AeroStride Alpha 5" "$RUNNER_TEMP/stride-app.txt"
+          grep -F "package: name='app.aero.stride.alpha6'" "$RUNNER_TEMP/stride-app.txt"
+          grep -F "AeroStride Alpha 6" "$RUNNER_TEMP/stride-app.txt"
           "$(dirname "$tools")/apksigner" verify --print-certs "$apk"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
@@ -46,25 +46,67 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
           if-no-files-found: error
-  trial:
-    name: Publish private Android trial
+      - name: Build unsigned permanent package
+        if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private
+        working-directory: android
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          STRIDE_ROUTING_URL: ${{ vars.STRIDE_ROUTING_URL }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private
+        with:
+          name: AeroStride-Android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
+          if-no-files-found: error
+  sign:
     needs: recorder
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private && github.event.head_commit.message == 'Publish AeroStride 0.1.0-alpha.4 Android trial'
+    if: >-
+      github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' &&
+      github.event.repository.private && vars.STRIDE_SIGNER_SHA256 != '' &&
+      (github.ref == 'refs/heads/alpha-6' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
-      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: AeroStride-Android-debug
-      - name: Publish APK from the verified build
+          name: AeroStride-Android-unsigned
+      - name: Sign only the permanent application ID and verify the pinned certificate
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STRIDE_KEYSTORE_BASE64: ${{ secrets.STRIDE_KEYSTORE_BASE64 }}
+          STRIDE_STORE_PASSWORD: ${{ secrets.STRIDE_STORE_PASSWORD }}
+          EXPECTED: ${{ vars.STRIDE_SIGNER_SHA256 }}
         run: |
-          mv app-debug.apk AeroStride-0.1.0-alpha.4.apk
-          sha256sum AeroStride-0.1.0-alpha.4.apk > SHA256SUMS.txt
-          gh release create v0.1.0-alpha.4 AeroStride-0.1.0-alpha.4.apk SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "AeroStride 0.1.0-alpha.4 · Android run trial" \
-            --notes "Private debug build for field testing. Includes the running HUD, Map + Stats, Splits and lock controls. GPS remains local. Optional street tiles share the viewed area with OpenStreetMap. Existing debug installations can have different signing certificates. Keep any existing run data before changing installations."
+          set -euo pipefail
+          umask 077
+          test -n "$STRIDE_KEYSTORE_BASE64"
+          test -n "$STRIDE_STORE_PASSWORD"
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          tools=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n1)
+          "$tools" dump badging app-release-unsigned.apk > "$RUNNER_TEMP/package.txt"
+          grep -F "package: name='app.aero.stride'" "$RUNNER_TEMP/package.txt"
+          signer="$(dirname "$tools")/apksigner"
+          key="$RUNNER_TEMP/stride.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STRIDE_KEYSTORE_BASE64" | base64 --decode > "$key"
+          unset STRIDE_KEYSTORE_BASE64
+          "$signer" sign --ks "$key" --ks-key-alias aerostride --ks-type PKCS12 \
+            --ks-pass env:STRIDE_STORE_PASSWORD --key-pass env:STRIDE_STORE_PASSWORD \
+            --out AeroStride.apk app-release-unsigned.apk
+          unset STRIDE_STORE_PASSWORD
+          "$signer" verify --print-certs AeroStride.apk | tee certificate.txt
+          test "$(awk '/certificate SHA-256 digest:/{print $NF}' certificate.txt)" = "$EXPECTED"
+          sha256sum AeroStride.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroStride-Android-signed
+          path: |
+            AeroStride.apk
+            certificate.txt
+            SHA256SUMS.txt
+          retention-days: 7
+          if-no-files-found: error

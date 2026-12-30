@@ -1,17 +1,31 @@
 apply plugin: 'com.android.application'
 
 // The CI trial must not attempt to update an installation signed by another runner.
-def isolatedTrial = providers.gradleProperty('alpha5SideBySide').getOrElse('false').toBoolean()
+def mapsKey = providers.environmentVariable("MAPS_API_KEY").getOrElse("").trim()
+def routingOrigin = providers.environmentVariable("STRIDE_ROUTING_URL").getOrElse("").trim()
+if (mapsKey && !(mapsKey ==~ /[a-zA-Z0-9_-]{20,128}/)) throw new GradleException('Check MAPS_API_KEY')
+if (routingOrigin && !(routingOrigin ==~ /https:\/\/[a-z0-9][a-z0-9-]{0,62}\.up\.railway\.app/)) {
+    throw new GradleException('STRIDE_ROUTING_URL must be an HTTPS Railway service origin without a path')
+}
 android {
     namespace "app.aero.stride"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId = isolatedTrial ? "app.aero.stride.alpha5" : "app.aero.stride"
-        manifestPlaceholders = [strideLabel: isolatedTrial ? "AeroStride Alpha 5" : "AeroStride"]
+        applicationId = "app.aero.stride"
+        manifestPlaceholders = [strideLabel: "AeroStride", strideMapsKey: mapsKey ?: "disabled"]
+        buildConfigField "boolean", "MAPS_ENABLED", mapsKey ? "true" : "false"
+        buildConfigField "String", "ROUTING_ORIGIN", '"'+routingOrigin+'"'
         minSdk = 26
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "0.1.0-alpha.5"
+        versionCode 6
+        versionName "0.1.0-alpha.6"
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".alpha6"
+            manifestPlaceholders.strideLabel = "AeroStride Alpha 6"
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
@@ -31,6 +45,7 @@ tasks.register('copyMobile', Sync) {
 tasks.named('preBuild').configure { dependsOn 'copyMobile' }
 
 dependencies {
+    implementation "com.google.android.gms:play-services-maps:20.1.0"
     implementation project(':recorder')
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"

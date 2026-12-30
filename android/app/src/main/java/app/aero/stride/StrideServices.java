@@ -39,7 +39,7 @@ public final class StrideServices extends Plugin {
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setConnectTimeout(10000);
-            c.setReadTimeout(20000);
+            c.setReadTimeout(url.endsWith("/v1/routes") ? 48000 : 20000);
             c.setRequestMethod(verb);
             c.setRequestProperty("Accept","application/json");
             if(token!=null)c.setRequestProperty(header,token);
@@ -49,6 +49,8 @@ public final class StrideServices extends Plugin {
                 try(var out=c.getOutputStream()){out.write(body.toString().getBytes(UTF_8));}
             }
             int code=c.getResponseCode();
+            if(code==422) throw new Notice("No close loop found. Try a different distance or starting point.");
+            if(code==503 && url.endsWith("/v1/routes")) throw new Notice("Routing is offline. Keep your points or import GPX.");
             if(code==429) throw new Notice("Request limit reached. Try again later.");
             if(code==401||code==403) throw new Notice("Access denied. Check your sign-in or API key.");
             if(code<200||code>=300) throw new Notice("Service unavailable ("+code+"). Check your settings.");
@@ -76,6 +78,15 @@ public final class StrideServices extends Plugin {
         String email=call.getString("email","").trim();
         switch(op) {
             case "status": break;
+            case "route": {
+                if(BuildConfig.ROUTING_ORIGIN.isEmpty())throw new Notice("Online routing is not configured.");
+                String key=read(account).optString("key");
+                if(key.isEmpty())throw new Notice("Sign in to Aero for online routes.");
+                JSONObject spec=new JSONObject(call.getString("spec",""));
+                result.put("route",new JSONObject(request(BuildConfig.ROUTING_ORIGIN+"/v1/routes",
+                    "POST","Authorization","Bearer "+key,spec)));
+                break;
+            }
             case "code":
                 aero("codes",new JSONObject().put("email",email).put("for","account"),null);
                 break;
@@ -161,6 +172,8 @@ public final class StrideServices extends Plugin {
             }
             default: throw new Notice("Unknown request.");
         }
+        result.put("routing",!BuildConfig.ROUTING_ORIGIN.isEmpty());
+        result.put("maps",BuildConfig.MAPS_ENABLED);
         result.put("email",read(account).optString("email"));
         result.put("linked",intervals.read()!=null);
         result.put("provider",read(coach).optString("provider"));
