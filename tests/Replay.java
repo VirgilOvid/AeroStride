@@ -97,6 +97,19 @@ public class Replay {
             }
             RunLog.delete(root,user,id);
         }
+        var easy=new Workout("v1:easy:1;work,ms,60000,easy");
+        try(var log=RunLog.create(root,user,id,easy,0)) {
+            log.event("mark",10000,delta(30000),read("0096"));
+            check(!log.status().stopped() && log.status().frame().remaining()==50000,"marker ended run");
+            check(log.laps().size()==1 && log.laps().get(0).bpm()==150,"lap heart rate");
+            log.event("sample",11000,null,null);
+            log.event("mark",12000,delta(1000),null);
+        }
+        try(var log=RunLog.recover(root,user,id)) {
+            check(log.laps().size()==2 && log.laps().get(1).uncertain(),"lap recovery");
+            check(!log.uncertainLap() && log.status().frame().index()==0,"manual marker advanced workout");
+        }
+        RunLog.delete(root,user,id);
         selfTest();
     }
     static void selfTest() throws Exception {

@@ -17,6 +17,16 @@ async function screen(width, height) {
   page.setDefaultTimeout(8000);
   return page;
 }
+async function hold(page, button, duration) {
+  const key = page.getByRole('button', { name: button });
+  await key.waitFor();
+  await page.waitForFunction(() => !document.querySelector('.run-controls .hold-key')?.disabled);
+  const b = await key.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(duration);
+  await page.mouse.up();
+}
 try {
   const p = await screen(390, 844);
   const click = (label) =>
@@ -47,15 +57,24 @@ try {
   await tab('Library');
   await p.getByRole('searchbox').fill('RUN-VO2-02');
   await click('Preview →');
+  await click('Steps');
   assert.equal(await p.locator('rect[data-phase="work"]').count(), 4);
-  await click('Start preview →');
-  await click('Lap');
-  await click('Pause →');
-  await click(/Daylight/);
-  await click('Map + Climb');
-  await click('Resume →');
-  await click('End');
-  await click('End now');
+  await click('Close');
+  await click('Start preview');
+  await click('Lap / Next');
+  await p
+    .getByText(/Rep 1.4 · fast/i)
+    .first()
+    .waitFor();
+  await click('Daylight');
+  await click('Map + Stats');
+  await click('Splits');
+  await click('HUD');
+  await click(/Pause run/);
+  await hold(p, /Hold to end/, 140);
+  await click('Resume');
+  await click(/Pause run/);
+  await hold(p, /Hold to end/, 1350);
   await tab('Library');
   await p.getByRole('searchbox').fill('RUN-VO2-02');
   await click('☆ Favorite');
@@ -115,7 +134,7 @@ try {
   // Exercise the real Capacitor JS client with a simulated device transport.
   await a.addInitScript(() => {
     window.androidBridge = {};
-    const names = ['start', 'read', 'command', 'belts'];
+    const names = ['start', 'read', 'command', 'belts', 'awake'];
     let status;
     window.Capacitor = {
       PluginHeaders: [
@@ -140,7 +159,19 @@ try {
           status.stopped = args.action === 'stop';
           status.revision++;
         }
-        if (method === 'read') return { status, points: [] };
+        if (method === 'read')
+          return {
+            status,
+            accuracy: 4.7,
+            cadence: 172,
+            laps: [],
+            points: args.offset
+              ? []
+              : [
+                  { lat: 38, lon: -78, gap: true },
+                  { lat: 38.001, lon: -77.999, gap: false },
+                ],
+          };
         return { devices: [] };
       },
     };
@@ -158,15 +189,52 @@ try {
   await tap(/^Back$/);
   await a.locator('nav').getByText('Today', { exact: true }).click();
   await tap(/Set up outdoor/);
+  await tap(/^Repeats$/);
+  await tap(/^Metres$/);
   await tap(/Open outdoor/);
+  await tap(/^Setup$/);
+  await a.getByLabel('Work pace').fill('5:00');
+  await tap(/^Close$/);
   await tap(/Start outdoor/);
-  await a.getByText('142', { exact: true }).waitFor();
-  await tap(/Pause/);
+  await a.getByText('GPS ±5 m').waitFor();
+  await a.getByText('172', { exact: false }).waitFor();
+  await a.locator('.run-cell strong').filter({ hasText: '142' }).waitFor();
+  await a.getByText('4:55–5:05 /km', { exact: true }).waitFor();
+  await tap(/Map \+ Stats/);
+  await a.getByLabel('Course and recorded GPS trace').waitFor();
+  assert.equal(await a.locator('.run-tiles img').count(), 0);
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [430, 932],
+  ]) {
+    await a.setViewportSize({ width, height });
+    for (const name of ['HUD', 'Map + Stats', 'Splits']) {
+      await tap(name);
+      await a.waitForTimeout(80);
+      assert.ok(
+        await a.locator('.run-body').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+        name + ' overflow',
+      );
+      assert.ok(
+        await a
+          .locator('.run-controls')
+          .evaluate((e) => e.getBoundingClientRect().bottom <= window.innerHeight + 1),
+      );
+    }
+  }
+  await tap('HUD');
+  await hold(a, /Hold 2s to lock/, 2150);
+  await a.getByLabel('Touch locked').waitFor();
+  await hold(a, /Hold 2s to unlock/, 2150);
+  await tap(/Pause run/);
   await tap(/Resume/);
-  await tap(/^End$/);
-  await tap(/End now/);
+  await tap(/Pause run/);
+  await hold(a, /Hold to end/, 1350);
   await tap(/Save to Progress/);
   await a.getByText(/Ended early/).waitFor();
+  await tap(/Ended early/);
+  await a.getByText(/Lap 1 ·/).waitFor();
   assert.equal(
     await a.evaluate(() => JSON.parse(localStorage.getItem('stride.1.activities'))[0].metres),
     200,

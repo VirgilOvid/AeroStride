@@ -19,6 +19,7 @@ import {
   unit,
   scale,
 } from './model';
+import { splitTime, Lap } from '../core/telemetry';
 import { runningPlan } from '../core/running';
 import { icons } from './illustrations';
 import { CTA, Featured, Row, Stats, Switch } from './widgets';
@@ -56,6 +57,7 @@ function App() {
   const [agenda, schedule] = useSaved<Record<string, { id: string; card: Card }>>('agenda', {});
   const [scheduledDay, when] = useState(today);
   const [issue, warn] = useState('');
+  const [splitId, expand] = useState('');
   const [rows, refresh] = useState(() => load<Activity[]>('activities', []));
   const assigned = rows.some((r) => r.day === today) ? undefined : agenda[today];
   const available = !rows.some((r) => r.day === today) && !!plan.cleared && !!plan.caps[dow(today)];
@@ -72,11 +74,11 @@ function App() {
     [filter, change] = useState('All');
   const [builder, edit] = useState(false),
     [profile, settings] = useState(false);
-  const [repeat, reps] = useState(4),
-    [target, value] = useState(400),
+  const [repeat, reps] = useState(android ? 1 : 4),
+    [target, value] = useState(android ? 1200 : 400),
     [rest, recovery] = useState(90),
     [restUnit, setRestUnit] = useState('Seconds'),
-    [measure, type] = useState('Metres');
+    [measure, type] = useState(android ? 'Seconds' : 'Metres');
   let custom: Card | null = null;
   try {
     custom = manual(repeat, target, measure === 'Metres', rest, restUnit === 'Metres');
@@ -153,13 +155,13 @@ function App() {
         return;
       }
     }
-    open({ session: crypto.randomUUID(), day: local(), card: c, slot });
+    open({ session: crypto.randomUUID(), day: local(), card: c, track: runner.level, slot });
   }
   function close() {
     open(null);
     restore(load<Pending | null>('pending', null));
   }
-  function finish(s: RunStatus) {
+  function finish(s: RunStatus, laps: Lap[]) {
     if (!pending || s.session !== pending.session) return;
     try {
       if (s.frame.activeMs > 0) {
@@ -173,6 +175,7 @@ function App() {
                 ? 'easy'
                 : 'quality';
         row.workoutId = pending.card.workout.id;
+        row.laps = laps;
         row.mixedLong = row.workoutId === 'AS-NEG';
         const next = [...rows.filter((a) => a.id !== row.id), row];
         store('activities', next);
@@ -469,7 +472,9 @@ function App() {
                           value={measure}
                           change={(v) => {
                             type(v);
-                            value(v === 'Metres' ? 400 : 60);
+                            value(
+                              repeat === 1 ? (v === 'Metres' ? 5000 : 1200) : v === 'Metres' ? 400 : 60,
+                            );
                           }}
                         />
                       </div>
@@ -815,15 +820,44 @@ function App() {
                         {[...history]
                           .sort((a, b) => b.day.localeCompare(a.day))
                           .map((a) => (
-                            <Row
-                              key={a.id}
-                              title={dateLabel(a.day) + ' · ' + distance(a.metres, mi)}
-                              sub={
-                                clock(a.activeMs / 1000) +
-                                (a.unknownMs || a.estimatedMm ? ' · Distance uncertain' : '') +
-                                (a.finished ? '' : ' · Ended early')
-                              }
-                            />
+                            <div key={a.id}>
+                              <Row
+                                onClick={
+                                  a.laps?.length ? () => expand(splitId === a.id ? '' : a.id) : undefined
+                                }
+                                title={dateLabel(a.day) + ' · ' + distance(a.metres, mi)}
+                                sub={
+                                  clock(a.activeMs / 1000) +
+                                  (a.unknownMs || a.estimatedMm ? ' · Distance uncertain' : '') +
+                                  (a.finished ? '' : ' · Ended early') +
+                                  (a.laps?.length ? ' · ' + a.laps.length + ' splits' : '')
+                                }
+                              />
+                              {splitId === a.id &&
+                                a.laps?.map((lap, i) => {
+                                  const t = splitTime(lap, a.laps?.[i - 1]);
+                                  return (
+                                    <Row
+                                      key={i}
+                                      title={
+                                        'Lap ' +
+                                        (i + 1) +
+                                        ' · ' +
+                                        distance(t.metres, mi) +
+                                        ' · ' +
+                                        clock(t.seconds)
+                                      }
+                                      sub={
+                                        (t.pace
+                                          ? clock(t.pace * scale(mi)) + ' /' + unit(mi)
+                                          : 'Pace unavailable') +
+                                        (lap.bpm ? ' · ' + lap.bpm + ' bpm' : '') +
+                                        (lap.manual ? ' · Manual' : '')
+                                      }
+                                    />
+                                  );
+                                })}
+                            </div>
                           ))}
                       </>
                     )}

@@ -6,6 +6,7 @@ export type Route = {
   name: string;
   distKm: number;
   pts: number[][];
+  geo?: Fix[];
   elev: number[];
   gainM: number | null;
   source: 'sample' | 'sketch' | 'gpx';
@@ -71,6 +72,7 @@ export function parseGpx(xml: string, name: string): Route {
     name,
     distKm,
     pts: project(fixes),
+    geo: fixes,
     elev,
     gainM: elev.length
       ? Math.round(elev.slice(1).reduce((n, e, i) => n + Math.max(0, e - elev[i]), 0))

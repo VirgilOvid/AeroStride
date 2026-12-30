@@ -1,0 +1,674 @@
+.run-live {
+  --line: #2b2b31;
+  --screen: #000;
+  --ink: #fff;
+  --dim: #aaaab2;
+  --panel: #17171b;
+  --blue: #71a8ff;
+  --red: #ed3d2e;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  color: var(--ink);
+  background: var(--screen);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-transform: uppercase;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: size;
+  isolation: isolate;
+}
+.run-live.light {
+  --screen: #fff;
+  --ink: #08080c;
+  --line: #c7c9d0;
+  --dim: #48505c;
+  --panel: #eff1f4;
+  --blue: #0d4ab9;
+  color-scheme: light;
+}
+.run-live button {
+  font: inherit;
+  text-transform: inherit;
+  touch-action: manipulation;
+}
+.run-live button:active {
+  opacity: 0.75;
+}
+.run-live em {
+  font-style: normal;
+}
+.run-top,
+.instruments,
+.instruments span,
+.run-tabs,
+.run-controls > div,
+.sheet-title,
+.g-head,
+.g-scale,
+.run-ribbon > div,
+.lap-strip,
+.geo-strip,
+.run-sheet li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.run-top {
+  flex: none;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+}
+.run-top button,
+.sheet-title button,
+.run-sheet > button {
+  height: 42px;
+  min-width: 42px;
+  padding-inline: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.run-top button:last-child {
+  font-size: 19px;
+}
+.instruments {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--dim);
+  font-size: 11px;
+  max-height: 46px;
+  overflow: hidden;
+}
+.instruments span {
+  gap: 5px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+.signal {
+  flex: 0 0 7px;
+  height: 7px;
+  background: var(--dim);
+  border-radius: 50%;
+}
+.signal.good {
+  background: #42ce77;
+}
+.signal.reading,
+.run-ribbon b .fast {
+  background: var(--red);
+}
+.run-tabs {
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+}
+.run-tabs button {
+  flex: 1;
+  height: 43px;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+  letter-spacing: 0.05em;
+}
+.run-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.run-live .run-error,
+.run-toast {
+  padding: 7px 12px;
+  font-size: 11px;
+  background: #51221c;
+  color: #fff;
+}
+.run-toast {
+  position: absolute;
+  top: calc(92px + env(safe-area-inset-top));
+  background: #133c89;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.run-body {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.run-ribbon,
+.run-gauge,
+.map-pace {
+  flex: none;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.run-ribbon > div:first-child,
+.lap-strip,
+.sheet-title,
+.g-head,
+.g-scale {
+  justify-content: space-between;
+}
+.run-ribbon b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.run-ribbon b i {
+  width: 8px;
+  height: 8px;
+  background: var(--blue);
+}
+.run-ribbon small,
+.run-ribbon span,
+.g-scale,
+.run-hero span,
+.run-live small,
+.lap-strip,
+.geo-strip,
+.run-hint {
+  font-size: 11px;
+  color: var(--dim);
+}
+.run-ribbon > div:nth-child(2) {
+  margin: 4px 0 8px;
+  align-items: baseline;
+}
+.run-ribbon span {
+  margin-left: auto;
+  text-align: right;
+}
+.run-ribbon strong {
+  font-size: 22px;
+}
+.run-progress {
+  background: var(--line);
+  height: 6px;
+}
+.run-progress i {
+  height: 100%;
+  background: var(--ink);
+}
+.run-gauge {
+  font-size: 12px;
+}
+.g-head b {
+  color: var(--blue);
+}
+.g-head .hot {
+  color: var(--red);
+}
+.g-bar {
+  position: relative;
+  height: 15px;
+  background: var(--line);
+  margin: 10px 0 5px;
+}
+.g-bar > div {
+  height: 100%;
+  position: absolute;
+  background: var(--cobalt);
+}
+.g-bar i {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  margin-left: -1.5px;
+  width: 3px;
+  background: var(--ink);
+  transition: left 0.35s linear;
+}
+.g-scale b {
+  color: var(--ink);
+}
+.run-live .run-hero {
+  flex: 1.3;
+  min-height: 135px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding-inline: 10px;
+}
+.run-hero strong {
+  font-size: clamp(36px, min(15cqh, calc(145cqw / var(--digits))), 124px);
+  letter-spacing: -0.065em;
+  line-height: 1.02;
+}
+.run-hero em {
+  font-size: 9px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+}
+.run-hero small,
+.run-cell small {
+  letter-spacing: 0.07em;
+}
+.run-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 1fr 1fr;
+  flex: 1;
+  min-height: 150px;
+}
+.run-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.run-cell:nth-child(3n) {
+  border-right: 0;
+}
+.run-cell strong {
+  font-size: clamp(17px, 8.3cqw, 41px);
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+}
+.run-cell strong.wide {
+  font-size: 6.1cqw;
+}
+.run-cell em,
+.run-cell span {
+  font-size: 10px;
+  letter-spacing: 0;
+  margin-left: 3px;
+}
+.run-cell span {
+  color: var(--blue);
+}
+.run-cell small {
+  font-size: clamp(9px, 2.7cqw, 12px);
+}
+.run-controls,
+.run-finish {
+  flex: none;
+  padding: 10px 14px 8px;
+  background: var(--screen);
+}
+.run-controls > div:not(.run-hint) {
+  position: relative;
+  z-index: 9;
+}
+.run-controls > div button,
+.run-finish button {
+  position: relative;
+  flex: 1;
+  height: clamp(50px, 7.5cqh, 74px);
+  background: var(--panel);
+  font-size: clamp(13px, 3.8cqw, 19px);
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.run-live .run-controls .run-primary,
+.run-finish button {
+  background: var(--red);
+  color: white;
+  flex: 1.8;
+  border-color: transparent;
+}
+.run-controls .resume {
+  background: var(--cobalt);
+  color: white;
+}
+.run-controls > .hold-key,
+.run-controls .run-hint,
+.run-finish span {
+  display: block;
+  text-align: center;
+  width: 100%;
+  padding-top: 5px;
+  height: 35px;
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.035em;
+}
+.run-controls .run-hint {
+  padding-top: 0;
+  height: auto;
+  padding-bottom: 10px;
+}
+.run-finish button {
+  width: 100%;
+}
+.run-live .hold-key {
+  touch-action: none;
+  position: relative;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+}
+.hold-key i {
+  position: absolute;
+  inset: 0;
+  background: var(--red);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.hold-key.pressing i {
+  animation: stridehold linear forwards;
+}
+.hold-key span {
+  position: relative;
+  pointer-events: none;
+}
+@keyframes stridehold {
+  to {
+    transform: scaleX(1);
+  }
+}
+.run-shield,
+.run-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  touch-action: none;
+}
+.run-backdrop {
+  background: #000b;
+  z-index: 10;
+  display: flex;
+  align-items: end;
+  touch-action: auto;
+}
+.run-sheet {
+  background: var(--screen);
+  border-top: 1px solid var(--line);
+  width: 100%;
+  max-height: 85%;
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sheet-title {
+  position: sticky;
+  top: 0;
+  padding: 12px 0;
+  background: var(--screen);
+  z-index: 2;
+}
+.run-sheet p,
+.run-splits p {
+  font: 500 13px/1.45 var(--font-sans);
+  text-transform: none;
+  color: var(--dim);
+  padding: 8px 0 14px;
+}
+.run-sheet li {
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+}
+.run-sheet li span:first-child {
+  width: 28px;
+}
+.run-sheet li span:last-child {
+  margin-left: auto;
+}
+.run-sheet li.past {
+  color: var(--dim);
+}
+.run-sheet .now,
+.run-splits .now {
+  color: var(--blue);
+  background: var(--panel);
+}
+.run-sheet label {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.run-sheet input:not([type='checkbox']),
+.run-sheet select {
+  color: var(--ink);
+  background: var(--panel);
+  text-align: center;
+  border: 1px solid var(--line);
+  height: 42px;
+  font: inherit;
+  width: 90px;
+}
+.run-sheet select,
+.run-sheet > button {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.split-row {
+  display: grid;
+  grid-template-columns: 1.9fr 1fr 1fr 0.86fr 0.68fr;
+  gap: 5px;
+  padding: 15px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-size: clamp(11px, 3.2cqw, 16px);
+  align-items: center;
+}
+.split-head {
+  position: sticky;
+  top: 0;
+  background: var(--screen);
+  color: var(--dim);
+}
+.split-row span:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.split-row small {
+  display: block;
+  font-size: 10px;
+}
+.run-splits p {
+  text-align: center;
+}
+.map-mode .run-ribbon {
+  padding: 8px 14px;
+}
+.map-pace {
+  text-align: center;
+  padding: 7px 0;
+  font-size: 16px;
+}
+.map-pace strong {
+  font-size: clamp(31px, 7.8cqh, 78px);
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+.map-pace small {
+  display: block;
+}
+.run-gauge.compact {
+  padding: 7px 14px;
+}
+.compact .g-bar {
+  margin-bottom: 2px;
+  height: 10px;
+}
+.map-mode .run-grid {
+  flex: none;
+  height: clamp(58px, 9cqh, 100px);
+  min-height: 0;
+  grid-template-rows: 1fr;
+}
+.map-mode .run-cell strong {
+  font-size: clamp(18px, 7cqw, 34px);
+}
+.map-mode .run-cell strong.wide {
+  font-size: 5.6cqw;
+}
+.run-geo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 164px;
+}
+.run-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #16212c;
+  color: white;
+}
+.run-lines,
+.geo-sample,
+.run-tiles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.geo-sample svg.map {
+  height: 100%;
+  width: 100%;
+}
+.run-tiles.dim {
+  filter: invert(1) hue-rotate(185deg) brightness(0.83) saturate(0.72);
+}
+.run-tiles img {
+  position: absolute;
+  max-width: none;
+}
+.geo-label,
+.geo-credit,
+.geo-empty,
+.geo-follow,
+.geo-zoom {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  background: #16191de6;
+  color: white;
+  padding: 5px 7px;
+  font-size: 10px;
+}
+.geo-label {
+  max-width: calc(100% - 70px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.geo-credit {
+  left: auto;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  text-transform: none;
+  font-size: 11px;
+  z-index: 1;
+}
+.geo-empty {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.run-live .geo-follow,
+.geo-zoom {
+  left: auto;
+  right: 8px;
+  font-size: 22px;
+  padding: 0;
+  width: 36px;
+  line-height: 36px;
+}
+.geo-zoom {
+  top: 49px;
+  display: grid;
+}
+.geo-strip,
+.lap-strip {
+  padding: 7px 12px;
+  min-height: 28px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  line-height: 1.05;
+}
+.geo-strip {
+  background: var(--panel);
+  justify-content: center;
+}
+.geo-strip svg {
+  height: 22px;
+  width: 32%;
+  color: var(--blue);
+}
+@container (max-height:735px) {
+  .run-top {
+    padding-block: 2px;
+  }
+  .run-top button {
+    height: 36px;
+  }
+  .run-tabs button {
+    height: 36px;
+  }
+  .run-ribbon,
+  .map-mode .run-ribbon,
+  .run-gauge {
+    padding: 6px 11px;
+  }
+  .run-ribbon > div:nth-child(2) {
+    margin: 2px 0 4px;
+  }
+  .map-pace {
+    padding: 3px 0;
+  }
+  .map-pace strong {
+    font-size: 35px;
+  }
+  .run-controls {
+    padding: 6px 10px 2px;
+  }
+  .run-controls > .hold-key {
+    height: 30px;
+  }
+  .geo-strip,
+  .lap-strip {
+    padding: 4px 8px;
+  }
+  .run-geo {
+    min-height: 145px;
+  }
+}
+@container (max-width:365px) {
+  .run-ribbon span,
+  .run-ribbon small,
+  .instruments,
+  .run-gauge,
+  .run-live small {
+    font-size: 10px;
+  }
+  .run-top {
+    padding-inline: 8px;
+  }
+  .run-top button {
+    padding-inline: 6px;
+  }
+  .run-grid .run-cell strong {
+    font-size: 7.45cqw;
+  }
+  .run-grid .run-cell strong.wide {
+    font-size: 5.6cqw;
+  }
+  .run-grid .run-cell em {
+    font-size: 8px;
+  }
+}

@@ -1,7 +1,7 @@
 import type {Exposure} from './intake.ts';
 import {uniqueRuns,epoch} from './intake.ts';
 export type Activity=Exposure & {activeMs:number,unknownMs:number,estimatedMm:number,
-  sessionId?:string,finished:boolean,workoutId?:string,mixedLong?:boolean,load?:"easy"|"quality"|"long"};
+  laps?:import("./telemetry.ts").Lap[],sessionId?:string,finished:boolean,workoutId?:string,mixedLong?:boolean,load?:"easy"|"quality"|"long"};
 export function progress(rows:Activity[],firstDay:string,lastDay:string) {
   const from=epoch(firstDay), to=epoch(lastDay);
   if(to<from) throw new RangeError("dates");

@@ -33,14 +33,29 @@ public final class AndroidRunService extends Service implements LocationListener
     private ToneGenerator tone;
     private volatile RunLog.Status latest;
     private volatile String problem;
+    public record Telemetry(RunLog.Status status,java.util.List<RunLog.Point> points,int pointCount,
+        java.util.List<RunLog.Lap> laps,boolean uncertainLap,Double accuracy,Integer cadence) {}
+    private java.util.List<RunLog.Point> savedPoints=java.util.Collections.emptyList();
+    private java.util.List<RunLog.Lap> savedLaps=java.util.Collections.emptyList();
+    private boolean lastUncertain;
+    private Double accuracyM;
+    private final java.util.ArrayDeque<Long> footfalls=new java.util.ArrayDeque<>();
+    private Integer stepRate(long now) {
+        if(footfalls.size()<5 || now-footfalls.peekLast()>3000) return null;
+        long delta=footfalls.peekLast()-footfalls.peekFirst();
+        return delta>0?(int)Math.round(60000.0*(footfalls.size()-1)/delta):null;
+    }
     public final class Local extends Binder {
         public RunLog.Status snapshot() {return latest;}
-        public void points(UUID id,int offset,java.util.function.Consumer<java.util.List<RunLog.Point>> receive) {
+        public void telemetry(UUID id,int offset,java.util.function.Consumer<Telemetry> receive) {
             worker.post(()->{
-                if(run==null || !id.equals(session)){receive.accept(java.util.Collections.emptyList());return;}
-                var route=run.route();
+                if(latest==null || !id.equals(latest.session())) {receive.accept(null);return;}
+                var route=run!=null?run.route():savedPoints;
                 int start=Math.min(route.size(),Math.max(0,offset));
-                receive.accept(route.subList(start,Math.min(route.size(),start+256)));
+                long now=SystemClock.elapsedRealtime();
+                var accuracy=latest.paused()||now-fixTime>3500?null:accuracyM;
+                receive.accept(new Telemetry(latest,route.subList(start,Math.min(route.size(),start+512)),
+                    route.size(),run!=null?run.laps():savedLaps,run!=null?run.uncertainLap():lastUncertain,accuracy,stepRate(now)));
             });
         }
         public String issue() {return problem;}
@@ -68,6 +83,8 @@ public final class AndroidRunService extends Service implements LocationListener
         if(!(NEW.equals(action)||RECOVER.equals(action)) || !allowed(Manifest.permission.ACCESS_FINE_LOCATION)) {
             problem="Precise location permission is required for outdoor mode"; stopSelf();return START_NOT_STICKY;
         }
+        savedPoints=java.util.Collections.emptyList();savedLaps=java.util.Collections.emptyList();
+        lastUncertain=false;accuracyM=null;
         problem=null; latest=null; fixTime=-1; heartTime=0;
         session=id;
         boolean useBelt=intent.hasExtra("belt") && (Build.VERSION.SDK_INT<31 || allowed(Manifest.permission.BLUETOOTH_CONNECT));
@@ -125,7 +142,7 @@ public final class AndroidRunService extends Service implements LocationListener
         sensors.unregisterListener(this);
         if(wake!=null && wake.isHeld()) wake.release();
         if(motion!=null) motion.reset();
-        steps=0;fix=null;heart=null;
+        steps=0;fix=null;heart=null;footfalls.clear();accuracyM=null;
     }
     private final Runnable tick=new Runnable(){
         public void run(){
@@ -138,7 +155,7 @@ public final class AndroidRunService extends Service implements LocationListener
         }
     };
     private void control(UUID id,String action) {
-        if(run==null || !session.equals(id) || action==null || !action.matches("sample|lap|pause|resume|stop")) return;
+        if(run==null || !session.equals(id) || action==null || !action.matches("sample|lap|mark|pause|resume|stop")) return;
         long now=SystemClock.elapsedRealtime();
         try {
             if(action.equals("resume")) {
@@ -171,10 +188,12 @@ public final class AndroidRunService extends Service implements LocationListener
     }
     private Notification notice(boolean paused) {
         return new Notification.Builder(this,CHANNEL).setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(this,0,getPackageManager().getLaunchIntentForPackage(getPackageName()),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentTitle("AeroStride")
             .setContentText(paused?"Paused":"Recording run")
             .addAction(0,paused?"Resume":"Pause",button(paused?"resume":"pause"))
-            .addAction(0,"Lap",button("lap")).addAction(0,"Stop",button("stop")).build();
+            .addAction(0,"Mark lap",button("mark")).build();
     }
     private void publish() {getSystemService(NotificationManager.class).notify(NOTIFICATION,notice(latest.paused()));}
     private void fail() {problem="Recording interrupted. Reopen the saved session.";finish();}
@@ -182,7 +201,9 @@ public final class AndroidRunService extends Service implements LocationListener
         deactivate();
         if(belt!=null) {belt.close();belt=null;}
         if(tone!=null){tone.release();tone=null;}
-        if(run!=null) try {run.close();} catch(IOException ignored) {}
+        if(run!=null) try {
+            savedPoints=run.route();savedLaps=run.laps();lastUncertain=run.uncertainLap();
+            run.close();} catch(IOException ignored) {}
         run=null;session=null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
@@ -191,13 +212,19 @@ public final class AndroidRunService extends Service implements LocationListener
         long time=l.getElapsedRealtimeNanos()/1000000;
         if(run==null || latest.paused() || time<=fixTime || time<=last || !l.hasAccuracy()) return;
         fixTime=time;fix=new Movement.Fix(l.getLatitude(),l.getLongitude(),l.getAccuracy());
+        accuracyM=fix.valid()?fix.accuracyM():null;
     }
     @Override public void onSensorChanged(SensorEvent e) {
-        if(run!=null && !latest.paused() && e.timestamp/1000000>last) steps++;
+        if(run==null || latest.paused()) return;
+        long t=e.timestamp/1000000;
+        if(t>last)steps++;
+        if(!footfalls.isEmpty() && t<=footfalls.peekLast())return;
+        while(!footfalls.isEmpty() && t-footfalls.peekFirst()>10000)footfalls.removeFirst();
+        footfalls.addLast(t);
     }
     @Override public void onAccuracyChanged(Sensor s,int n) {}
     @Override public void onProviderEnabled(String name) {}
-    @Override public void onProviderDisabled(String name) {fix=null;}
+    @Override public void onProviderDisabled(String name) {fix=null;accuracyM=null;}
     @Override public void onStatusChanged(String name,int status,Bundle extras) {}
     @Override public void onDestroy() {
         worker.post(()->{if(run!=null) finish();thread.quitSafely();});

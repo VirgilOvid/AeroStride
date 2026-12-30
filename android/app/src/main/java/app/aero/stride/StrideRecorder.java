@@ -12,6 +12,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name="StrideRecorder", permissions={
     @Permission(alias="location",strings={Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}),
     @Permission(alias="belt",strings={Manifest.permission.BLUETOOTH_CONNECT}),
+    @Permission(alias="steps",strings={Manifest.permission.ACTIVITY_RECOGNITION}),
     @Permission(alias="alerts",strings={Manifest.permission.POST_NOTIFICATIONS})
 })
 public final class StrideRecorder extends Plugin {
@@ -35,6 +36,15 @@ public final class StrideRecorder extends Plugin {
     @Override protected void handleOnDestroy(){
         if(bound) getContext().unbindService(link);
         local=null;
+    }
+    @PluginMethod public void awake(PluginCall call) {
+        boolean enabled=call.getBoolean("enabled",false);
+        getActivity().runOnUiThread(()->{
+            var window=getActivity().getWindow();
+            if(enabled)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
     }
     @PluginMethod public void belts(PluginCall call) {
         if(Build.VERSION.SDK_INT>=31 && getPermissionState("belt")!=PermissionState.GRANTED)
@@ -60,6 +70,11 @@ public final class StrideRecorder extends Plugin {
         if(getPermissionState("location")!=PermissionState.GRANTED) {
             call.reject("Allow precise location to record outdoors.");return;
         }
+        if(Build.VERSION.SDK_INT>=29 && getPermissionState("steps")==PermissionState.PROMPT)
+            requestPermissionForAlias("steps",call,"motionReady");
+        else motionReady(call);
+    }
+    @PermissionCallback private void motionReady(PluginCall call) {
         if(Build.VERSION.SDK_INT>=33 && getPermissionState("alerts")==PermissionState.PROMPT)
             requestPermissionForAlias("alerts",call,"launch");
         else launch(call);
@@ -82,7 +97,7 @@ public final class StrideRecorder extends Plugin {
     @PluginMethod public void command(PluginCall call) {
         String action=call.getString("action","");
         var service=local;
-        if(service==null || !action.matches("lap|pause|resume|stop")){call.reject("Recorder unavailable");return;}
+        if(service==null || !action.matches("lap|mark|pause|resume|stop")){call.reject("Recorder unavailable");return;}
         try {
             service.action(UUID.fromString(call.getString("session")),action);
             call.resolve();
@@ -92,7 +107,8 @@ public final class StrideRecorder extends Plugin {
         var service=local;
         var out=new JSObject();
         if(service==null){call.resolve(out);return;}
-        var s=service.snapshot();
+        service.telemetry(UUID.fromString(call.getString("session")),call.getInt("offset",0),data->{
+        var s=data==null?null:data.status();
         if(service.issue()!=null)out.put("issue",service.issue());
         if(s==null || !s.session().toString().equals(call.getString("session"))){call.resolve(out);return;}
         var f=s.frame();
@@ -102,9 +118,15 @@ public final class StrideRecorder extends Plugin {
             .put("paused",s.paused()).put("stopped",s.stopped()).put("estimatedMm",s.estimatedMm())
             .put("unknownMs",s.unknownMs()).put("revision",s.revision())
             .put("heartBpm",s.heartBpm()==null?JSONObject.NULL:s.heartBpm()));
-        service.points(s.session(),call.getInt("offset",0),points->{
+            var laps=new JSArray();
+            for(var l:data.laps())laps.put(new JSObject().put("index",l.index()).put("activeMs",l.activeMs())
+                .put("mm",l.mm()).put("manual",l.manual()).put("uncertain",l.uncertain())
+                .put("bpm",l.bpm()==null?JSONObject.NULL:l.bpm()));
+            out.put("laps",laps).put("pointCount",data.pointCount()).put("uncertainLap",data.uncertainLap())
+                .put("accuracy",data.accuracy()==null?JSONObject.NULL:data.accuracy())
+                .put("cadence",data.cadence()==null?JSONObject.NULL:data.cadence());
             var list=new JSArray();
-            for(var p:points)list.put(new JSObject().put("lat",p.lat()).put("lon",p.lon()).put("gap",p.breakBefore()));
+            for(var p:data.points())list.put(new JSObject().put("lat",p.lat()).put("lon",p.lon()).put("gap",p.breakBefore()));
             call.resolve(out.put("points",list));
         });
     }

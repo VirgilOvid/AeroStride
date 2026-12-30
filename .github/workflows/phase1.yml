@@ -35,3 +35,25 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
           if-no-files-found: error
+  trial:
+    name: Publish private Android trial
+    needs: recorder
+    if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private && github.event.head_commit.message == 'Publish AeroStride 0.1.0-alpha.4 Android trial'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AeroStride-Android-debug
+      - name: Publish APK from the verified build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mv app-debug.apk AeroStride-0.1.0-alpha.4.apk
+          sha256sum AeroStride-0.1.0-alpha.4.apk > SHA256SUMS.txt
+          gh release create v0.1.0-alpha.4 AeroStride-0.1.0-alpha.4.apk SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "AeroStride 0.1.0-alpha.4 · Android run trial" \
+            --notes "Private debug build for field testing. Includes the running HUD, Map + Stats, Splits and lock controls. GPS remains local. Optional street tiles share the viewed area with OpenStreetMap. Existing debug installations can have different signing certificates. Keep any existing run data before changing installations."

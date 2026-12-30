@@ -29,6 +29,16 @@ cd android
 
 Set CHROMIUM_PATH for the UI tests if Chrome is outside /usr/bin/google-chrome. The debug APK is in android/app/build/outputs/apk/debug. Each main build uploads a short-lived private test artifact. Debug builds from fresh runners can have different signing keys. Preserve local run data before replacing an installation.
 
+## Android trial · alpha 4
+
+Open **Today → Set up outdoor run** for a continuous timed run, or choose repeats. Use **Open outdoor recorder → Setup** to find a paired belt, set an optional work pace or heart-rate cap, and choose screen and map options. Grant precise location for outdoor recording. Activity recognition enables cadence on phones with a step detector.
+
+- Swipe between HUD, Map + Stats and Splits. Tap the large value to change the main metric. Steps opens the sequence. The sun button switches to daylight mode.
+- Lap / Next ends a step early. During a single continuous run or the last step, + Lap records a marker and keeps the timer running. The notification also marks a lap without changing the workout.
+- Hold the lock strip for two seconds. Hold again to unlock. Pause, then hold End for 1.2 seconds. Review the summary and save to Progress. Expand a saved run for its laps.
+- GPS trace, lap markers and activity summaries stay local. Street tiles are opt-in. When enabled, the map loads visible tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright), exposing the viewed area and IP address. A route imported before alpha 4 needs reimporting for geographic alignment.
+- GPX elevation supports an approximate grade around the closest route segment and climb cues. Estimated GAP uses the ratio of flat to graded running cost from [Minetti et al.](https://doi.org/10.1152/japplphysiol.01177.2001). Steep grades beyond ±20%, an unmatched position, walks and missing elevation disable it. This estimate assumes the planned direction and can be unreliable at crossings. The pace gauge and split comparisons always use raw pace. No inferred HR zones, remaining energy or belt battery are displayed.
+
 ## What to test on Android
 
 1. Open Today and set up a personal run. Check the amounts and recovery before starting. Choose an optional paired Bluetooth heart rate sensor and grant precise location when ready.
@@ -42,7 +52,7 @@ Set CHROMIUM_PATH for the UI tests if Chrome is outside /usr/bin/google-chrome. 
 | --- | --- | --- |
 | Planning | Provisional intake, unit conversion, 4–30 week calendar, running catalog, event-specific suggestions, time and mileage estimates, substitutions and one manual slot per day | Field validation, verified event performances, goal feasibility, multiple slots and revisions |
 | Recording | Android foreground service, local journal, GPS, optional paired BLE heart rate, recent pace and interval cues | Device verification, calibrated motion fallback in the host, high-rate timing, iOS |
-| Routes | Local GPX outline, incremental recorded trace and isolated routing client with mocked tests | Authenticated directions service, basemaps, route matching and GPX export |
+| Routes | GPX overlay, recorded trace, optional street tiles, course profile and isolated routing client | Authenticated directions, field validation of route matching and GPX export |
 | Progress | Local activity summaries and uncertainty flags | Accounts, cross-device sync, in-app journal removal and forecasts |
 
 No analytics or cloud sync. On Android, start a suggested session from Today or enter a personal run. Library and Calendar previews cannot create recordings. Mixed sessions have estimated budgets. Review time and distance before starting.

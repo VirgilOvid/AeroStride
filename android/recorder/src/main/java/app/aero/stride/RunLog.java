@@ -16,6 +16,9 @@ public final class RunLog implements AutoCloseable {
                          long unknownMs, long estimatedMm, Integer heartBpm, long revision) {}
     public record Update(Status status, List<Player.Split> cues) {}
     public record Point(long activeMs, double lat, double lon, boolean breakBefore) {}
+    public record Lap(int index,long activeMs,long mm,boolean manual,boolean uncertain,Integer bpm) {}
+    private final List<Lap> laps=new ArrayList<>();
+    private boolean uncertainLap;
     private final UUID session;
     private final RandomAccessFile file;
     private final FileLock lock;
@@ -119,6 +122,18 @@ public final class RunLog implements AutoCloseable {
             hr=Integer.parseInt(f[4]); hrAt=last;
             if (hr==0) hr=null;
         }
+        if(dt>0 && (f[3].equals("unknown") || f[3].equals("imu"))) uncertainLap=true;
+        // A marker on an uninterrupted run records a split without advancing the workout.
+        if(f[0].equals("mark") && changes.isEmpty() && player.frame().activeMs()>
+            (laps.isEmpty()?0:laps.get(laps.size()-1).activeMs())) {
+            var frame=player.frame();
+            changes=Collections.singletonList(new Player.Split(frame.index(),frame.activeMs(),frame.mm(),true));
+        }
+        for(var split:changes) {
+            laps.add(new Lap(split.index(),split.atMs(),split.atMm(),split.manual(),uncertainLap,
+                last-hrAt<=5000?hr:null));
+            uncertainLap=dt>0 && split.atMs()<player.frame().activeMs() && (f[3].equals("unknown") || f[3].equals("imu"));
+        }
         stopped=f[0].equals("stop") || player.frame().done();
         paused=stopped || f[0].equals("pause");
         return new Update(status(),changes);
@@ -127,6 +142,8 @@ public final class RunLog implements AutoCloseable {
         return new Status(session,player.frame(),paused,stopped,unknownMs,estimatedMm,
             paused || last-hrAt>5000 ? null : hr,revision);
     }
+    public List<Lap> laps() {return Collections.unmodifiableList(laps);}
+    public boolean uncertainLap(){return uncertainLap;}
     public List<Point> route() {return Collections.unmodifiableList(track);}
     public List<Player.Split> splits() {return Collections.unmodifiableList(splits);}
     public void resume(long now) throws IOException {
@@ -134,7 +151,7 @@ public final class RunLog implements AutoCloseable {
         append("resume "+now);
     }
     public Update event(String kind,long now,Movement.Segment move, HeartRate heart) throws IOException {
-        if (!kind.matches("sample|pause|lap|stop")) throw new IllegalArgumentException("event");
+        if (!kind.matches("sample|pause|lap|mark|stop")) throw new IllegalArgumentException("event");
         if (stopped || (paused && !kind.equals("stop"))) throw new IllegalStateException("inactive");
         if (now<last || (now==last && kind.equals("sample"))) return new Update(status(),Collections.emptyList());
         long dt=paused?0:now-last;

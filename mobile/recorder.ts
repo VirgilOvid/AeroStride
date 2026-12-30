@@ -1,8 +1,18 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { RunCommand, RunStatus, Step } from '../core/index';
 import type { Fix } from './routes';
+import type { Lap } from '../core/telemetry';
 import type { Card } from './model';
-export type Pending = { session: string; day: string; card: Card; slot?: string };
+export type Pending = {
+  session: string;
+  day: string;
+  card: Card;
+  slot?: string;
+  track?: number;
+  target?: number;
+  hrCap?: number;
+  beltLabel?: string;
+};
 export const android = Capacitor.getPlatform() === 'android';
 export type Device = { name?: string; address: string };
 export const native = registerPlugin<{
@@ -10,8 +20,18 @@ export const native = registerPlugin<{
   read(input: {
     session: string;
     offset: number;
-  }): Promise<{ status?: RunStatus; issue?: string; points?: Fix[] }>;
-  command(input: { session: string; action: RunCommand }): Promise<void>;
+  }): Promise<{
+    status?: RunStatus;
+    issue?: string;
+    points?: Fix[];
+    pointCount?: number;
+    laps?: Lap[];
+    uncertainLap?: boolean;
+    accuracy?: number | null;
+    cadence?: number | null;
+  }>;
+  command(input: { session: string; action: RunCommand | 'mark' }): Promise<void>;
+  awake(input: { enabled: boolean }): Promise<void>;
   belts(): Promise<{ devices: Device[] }>;
 }>('StrideRecorder');
 
