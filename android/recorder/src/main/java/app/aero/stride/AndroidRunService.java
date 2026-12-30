@@ -35,6 +35,14 @@ public final class AndroidRunService extends Service implements LocationListener
     private volatile String problem;
     public final class Local extends Binder {
         public RunLog.Status snapshot() {return latest;}
+        public void points(UUID id,int offset,java.util.function.Consumer<java.util.List<RunLog.Point>> receive) {
+            worker.post(()->{
+                if(run==null || !id.equals(session)){receive.accept(java.util.Collections.emptyList());return;}
+                var route=run.route();
+                int start=Math.min(route.size(),Math.max(0,offset));
+                receive.accept(route.subList(start,Math.min(route.size(),start+256)));
+            });
+        }
         public String issue() {return problem;}
         public void action(UUID id,String command) {worker.post(()->control(id,command));}
     }

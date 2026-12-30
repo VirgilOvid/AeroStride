@@ -75,3 +75,12 @@ test('UI restores the first rep, suppresses missing HR and keeps stopped separat
  assert.equal(summary.metres,1400);
  assert.deepEqual(summary.completedSlots,[]);
 });
+
+import {compileManual} from '../core/index.ts';
+test('manual entries can play but are never automatic prescriptions',()=>{
+ const mine={...mixed,status:'manual'};
+ assert.equal(compileManual(mine).wire,compile(mixed,{fixtures:true}).wire);
+ assert.throws(()=>compile(mine,{fixtures:true}));
+ assert.throws(()=>compileManual(mixed));
+ assert.throws(()=>compileManual({...mine,blocks:[{phase:'work',seconds:-1,target:'open'}]}));
+});

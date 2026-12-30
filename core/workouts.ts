@@ -3,11 +3,21 @@ export type Phase = "warmup" | "work" | "recover" | "walk" | "drill" | "cooldown
 export type Step = {phase: Phase, target: string} &
   ({seconds:number, metres?:never} | {metres:number, seconds?:never});
 export type Block = Step | {repeat:number, work:Step, between?:Step, includeLastRecovery?:boolean};
-export type Workout = {id:string, version:number, status:"draft"|"fixture"|"approved", blocks:Block[]};
+export type Workout = {id:string, version:number, status:"draft"|"fixture"|"approved"|"manual", blocks:Block[]};
 
 export function compile(w: Workout, options:{fixtures?:boolean, minMps?:number, maxMps?:number}={}) {
   if (w.status !== "approved" && !(w.status === "fixture" && options.fixtures))
     throw new Error("Unreviewed workout");
+  return validate(w,options);
+}
+
+/** Only for a session explicitly entered by the runner, never for the scheduler. */
+export function compileManual(w:Workout) {
+  if(w.status!=="manual") throw Error("manual session required");
+  return validate(w,{});
+}
+
+function validate(w:Workout,options:{minMps?:number,maxMps?:number}) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(w.id) || !Number.isInteger(w.version) || w.version < 1 ||
       w.version > 999999 || !w.blocks.length || w.blocks.length>256) throw new RangeError("workout");
   const steps:Step[]=[];

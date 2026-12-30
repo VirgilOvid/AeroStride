@@ -2,7 +2,7 @@ name: AeroStride checks
 on:
   push:
     branches: [main]
-    paths: ['android/**','core/**','examples/**','package.json','tests/**','scripts/**','.github/workflows/phase1.yml']
+    paths: ['android/**','core/**','mobile/**','examples/**','package*.json','tsconfig.json','index.html','capacitor.config.json','tests/**','scripts/**','.github/workflows/phase1.yml']
   pull_request:
     branches: [main]
 permissions:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   recorder:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +22,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext --allowImportingTsExtensions core/*.ts
+      - run: npm ci --no-audit --no-fund
       - run: npm test
-      - run: ./gradlew --no-daemon :recorder:assembleDebug
+      - run: npm run build
+      - run: npm run test:ui
+      - run: ./gradlew --no-daemon :recorder:assembleDebug :app:assembleDebug
         working-directory: android
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: AeroStride-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error

@@ -1,13 +1,36 @@
 {
   "name": "aerostride",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "exports": { ".": "./core/index.ts", "./routing": "./core/routing.ts" },
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./core/index.ts",
+    "./routing": "./core/routing.ts"
+  },
   "scripts": {
-    "build": "node scripts/java.mjs",
+    "build": "tsc && vite build --outDir dist-mobile",
     "test": "node scripts/java.mjs && node --test tests/*.test.mjs",
-    "demo": "node scripts/java.mjs && node scripts/replay.mjs"
+    "demo": "node scripts/java.mjs && node scripts/replay.mjs",
+    "dev": "vite",
+    "check": "tsc",
+    "test:ui": "node tests/mobile.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.56.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

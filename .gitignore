@@ -37,3 +37,6 @@ rider-v1.json
 dist-mobile/
 *.jks
 *.keystore
+android/.gradle/
+android/local.properties
+*.apk

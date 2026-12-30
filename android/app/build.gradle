@@ -1,0 +1,34 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "app.aero.stride"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.aero.stride"
+        minSdk = 26
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode 2
+        versionName "0.1.0-alpha.2"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir("web"))
+}
+
+tasks.register('copyMobile', Sync) {
+    from('../../dist-mobile') { into 'public' }
+    from('../../capacitor.config.json')
+    into(layout.buildDirectory.dir("web"))
+    doFirst {
+        if (!file('../../dist-mobile/index.html').exists()) throw new GradleException('Run npm run build first')
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'copyMobile' }
+
+dependencies {
+    implementation project(':recorder')
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+}
