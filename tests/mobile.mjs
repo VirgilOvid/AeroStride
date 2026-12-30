@@ -177,9 +177,9 @@ try {
     };
   });
   await q.goto(url);
-  await q.getByRole('button',{name:/Explore without/}).click();
+  await q.getByRole('button', { name: /Explore without/ }).click();
   await q.locator('nav').getByText('Routes').click();
-  await q.getByText('Enter coordinates').click();
+  await q.getByText('Enter coordinates', { exact: true }).click();
   await q.getByLabel('Latitude').fill('38');
   await q.getByLabel('Longitude').fill('-78');
   const pickRoute = (name) => q.getByRole('button', { name }).first().click();

@@ -53,6 +53,12 @@ jobs:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
           STRIDE_ROUTING_URL: ${{ vars.STRIDE_ROUTING_URL }}
         run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Test owner signing with a disposable key in a temporary directory
+        if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          export PATH="$(dirname "$tools"):$PATH"
+          python3 tests/signing.py android/app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.repository == 'VirgilOvid/AeroStride' && github.event.repository.private
         with:

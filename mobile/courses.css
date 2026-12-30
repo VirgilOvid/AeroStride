@@ -96,3 +96,38 @@
   font: 12px var(--font-mono);
   color: #92baff;
 }
+
+.where {
+  background: #091124;
+  border: 1px solid #162944;
+}
+.where svg {
+  display: block;
+  width: 100%;
+  max-height: 158px;
+}
+.courses .stack {
+  gap: 12px;
+}
+.courses .line .btn-flat {
+  flex: 0 1 auto;
+}
+.courses .line small {
+  min-width: 0;
+}
+.courses .permission {
+  min-height: 40px;
+}
+.courses .permission input {
+  margin-right: 4px;
+}
+.courses details {
+  border-block: 1px solid var(--hairline);
+}
+.courses details summary {
+  font-size: 14px;
+  padding-block: 15px;
+}
+.courses .coords {
+  margin: 0 0 12px;
+}

@@ -240,10 +240,46 @@ export function Routes({
         </div>
         {!r && (
           <>
+            <div className="where" aria-hidden="true">
+              <svg viewBox="0 0 340 146" fill="none">
+                <defs>
+                  <pattern
+                    id="grid"
+                    width="22"
+                    height="22"
+                    patternUnits="userSpaceOnUse"
+                    x="170"
+                    y="73"
+                  >
+                    <path d="M0 22V0H22" stroke="#234677" />
+                  </pattern>
+                  <radialGradient id="glow">
+                    <stop stopColor="#1651a2" stopOpacity=".64" />
+                    <stop offset="1" stopColor="#0a172b" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="340" height="146" fill="url(#grid)" />
+                <ellipse cx="170" cy="73" rx="145" ry="91" fill="url(#glow)" />
+                <circle cx="170" cy="73" r="57" stroke="#2759a8" strokeDasharray="3 5" />
+                <circle cx="170" cy="73" r="35" stroke="#4f8afa" fill="#2067fa33" />
+                <path d="M103 73h22m90 0h22M170 6v22m0 90v22" stroke="#7aa5f9" />
+                <path
+                  d="M170 51l15 37-15-8-15 8z"
+                  fill="#fff"
+                  stroke="#ddeeff"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                />
+              </svg>
+            </div>
             <p>
-              Start where you are, enter a point on the map or load a saved course. Your location
-              stays on this device until you choose an online map or route.
+              Drop a pin at your location, enter coordinates or open a GPX file. You can plan on the
+              grid without sharing your location.
             </p>
+            <label className="permission">
+              <input type="checkbox" checked={streets} onChange={(e) => show(e.target.checked)} />
+              Show streets · Share the map area with OpenStreetMap
+            </label>
             <CTA text="Use my location" disabled={!!busy} onClick={locate} />
             <details>
               <summary>Enter coordinates</summary>
@@ -464,7 +500,7 @@ export function Routes({
           </div>
         </>
       )}
-      <div className="panel stack">
+      <div className={busy || err || valid || saved ? 'panel stack' : undefined}>
         {busy && (
           <p role="status" className="status">
             {busy}

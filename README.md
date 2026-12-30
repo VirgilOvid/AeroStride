@@ -3,9 +3,13 @@
 Android running alpha and browser preview, based on [Aero 0.5.5](https://github.com/VirgilOvid/AeroStride/commit/8825298a56bff060cc9c84188eab24d59866adbe).
 AeroStride uses its own application ID, app.aero.stride. The cycling project's signing keys, release workflows and update feeds stay separate.
 
-## Alpha 5 development
+## Alpha 6 development
 
-See [first launch, account connections and mapping setup](docs/Alpha-5.md). Use the Plan tab to create, edit, pause, resume, switch or end a plan. Use Calendar to skip, move or swap sessions. Previously saved plans are preserved. Clearing a plan leaves recorded runs intact.
+See [Android signing and map keys](docs/Alpha-6.md) and the [Railway deployment handoff](docs/Railway.md). The debug build has its own app ID, app.aero.stride.alpha6. A signed release uses the permanent ID, app.aero.stride. The permanent signer is owner-controlled and the routing key stays in Railway.
+
+## Alpha 5 onboarding
+
+See [first launch and account connections](docs/Alpha-5.md). Use the Plan tab to create, edit, pause, resume, switch or end a plan. Use Calendar to skip, move or swap sessions. Previously saved plans are preserved. Clearing a plan leaves recorded runs intact.
 
 ## Running plans
 
@@ -41,14 +45,14 @@ Open **Today → Set up outdoor run** for a continuous timed run, or choose repe
 - Lap / Next ends a step early. During a single continuous run or the last step, + Lap records a marker and keeps the timer running. The notification also marks a lap without changing the workout.
 - Hold the lock strip for two seconds. Hold again to unlock. Pause, then hold End for 1.2 seconds. Review the summary and save to Progress. Expand a saved run for its laps.
 - GPS trace, lap markers and activity summaries stay local. Street tiles are opt-in. When enabled, the map loads visible tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright), exposing the viewed area and IP address. A route imported before alpha 4 needs reimporting for geographic alignment.
-- GPX elevation supports an approximate grade around the closest route segment and climb cues. Estimated GAP uses the ratio of flat to graded running cost from [Minetti et al.](https://doi.org/10.1152/japplphysiol.01177.2001). Steep grades beyond ±20%, an unmatched position, walks and missing elevation disable it. This estimate assumes the planned direction and can be unreliable at crossings. The pace gauge and split comparisons always use raw pace. No inferred HR zones, remaining energy or belt battery are displayed.
+- GPX or routed elevation supports an approximate grade around the closest route segment and climb cues. Estimated GAP uses the ratio of flat to graded running cost from [Minetti et al.](https://doi.org/10.1152/japplphysiol.01177.2001). Steep grades beyond ±20%, an unmatched position, walks and missing elevation disable it. This estimate assumes the planned direction and can be unreliable at crossings. The pace gauge and split comparisons always use raw pace. No inferred HR zones, remaining energy or belt battery are displayed.
 
 ## What to test on Android
 
 1. Open Today and set up a personal run. Check the amounts and recovery before starting. Choose an optional paired Bluetooth heart rate sensor and grant precise location when ready.
 2. Check timed intervals, distance intervals, pause, resume, manual lap and notification controls. Lock the screen during a repetition. Compare the trace and cue timing with a known reference.
 3. Reopen an interrupted recording and verify the last committed step. End the run, save its summary to Progress and check that it appears only once.
-4. Import a single-segment GPX file locally. Test the elevation cursor and attach the outline. Sample loops and freehand sketches are illustrations only.
+4. Import a single-segment GPX file locally. Test the elevation cursor and attach the outline. Test a GPS start and manually placed geographic pins. Enable online maps only when needed.
 
 ## Phase 1 boundaries
 
@@ -56,7 +60,7 @@ Open **Today → Set up outdoor run** for a continuous timed run, or choose repe
 | --- | --- | --- |
 | Planning | Provisional intake, unit conversion, 4–30 week calendar, running catalog, event-specific suggestions, time and mileage estimates, substitutions and one manual slot per day | Field validation, verified event performances, goal feasibility, multiple slots and revisions |
 | Recording | Android foreground service, local journal, GPS, optional paired BLE heart rate, recent pace and interval cues | Device verification, calibrated motion fallback in the host, high-rate timing, iOS |
-| Routes | GPX overlay, recorded trace, optional street tiles, course profile and isolated routing client | Authenticated directions, field validation of route matching and GPX export |
+| Routes | GPX overlay, recorded trace, optional street tiles, course profile, Google map planner and authenticated routing service | Provider deployment, live device verification of course matching and GPX export |
 | Progress | Local activity summaries and uncertainty flags | Cross-device plan sync, in-app journal removal and forecasts |
 
 No analytics or automatic cloud sync. Optional account access, recent activity import and coaching are described above. On Android, start a suggested session from Today or enter a personal run. Library and Calendar previews cannot create recordings. Mixed sessions have estimated budgets. Review time and distance before starting.
