@@ -47,7 +47,7 @@ function App() {
   const [agenda, schedule] = useSaved<Record<string, { id: string; card: Card }>>('agenda', {});
   const [scheduledDay, when] = useState(today);
   const [issue, warn] = useState('');
-  const [rows, refresh] = useState(() => load<Activity[]>("activities", []));
+  const [rows, refresh] = useState(() => load<Activity[]>('activities', []));
   const assigned = rows.some((r) => r.day === today) ? undefined : agenda[today];
   const available = !rows.some((r) => r.day === today) && !!plan.cleared && !!plan.caps[dow(today)];
   const [focus, choose] = useState('Sub-T'),
@@ -102,6 +102,19 @@ function App() {
     if (android && saved) {
       open(saved);
       return;
+    }
+    if (android && c.workout.status === 'manual') {
+      const fixed = compileManual(c.workout);
+      const monday = add(today, -dow(today));
+      const actual = rows.filter((a) => a.day >= monday && a.day <= today);
+      if (
+        !available ||
+        fixed.fixedMs > plan.caps[dow(today)] * 60000 ||
+        actual.reduce((n, a) => n + a.metres, 0) + fixed.fixedMm / 1000 > plan.limit
+      ) {
+        alert('Check today’s availability, completed runs and weekly limit before starting.');
+        return;
+      }
     }
     open({ session: crypto.randomUUID(), day: local(), card: c, slot });
   }
@@ -245,6 +258,33 @@ function App() {
                         />
                       ))}
                     </div>
+                    {android && !assigned && available && !saved && (
+                      <div className="panel">
+                        <div className="line">
+                          <b>Run setup</b>
+                          <small className="mono">
+                            Track {runner.level} · {runner.label}
+                          </small>
+                        </div>
+                        <div className="focus-grid">
+                          {['Time', 'Distance', 'Intervals'].map((name, i) => (
+                            <button
+                              key={name}
+                              className="focus-tile"
+                              onClick={() => {
+                                type(i === 0 ? 'Seconds' : 'Metres');
+                                reps(i === 2 ? 4 : 1);
+                                value([1200, 5000, 400][i]);
+                                recovery(90);
+                                create();
+                              }}
+                            >
+                              {name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {(!assigned || !available) && example && (
                       <div className="panel">
                         <div className="line">
@@ -302,9 +342,11 @@ function App() {
                               ? 'No session scheduled.'
                               : example
                                 ? 'Try a different focus or check your calendar and weekly limit.'
-                                : 'Enter your own time or distance intervals. Automatic coaching is pending review.'}
+                                : !available
+                                  ? 'Your run is saved in Calendar → Progress.'
+                                  : 'Enter your own time or distance intervals. Automatic coaching is pending review.'}
                         </p>
-                        {android && plan.cleared && !!plan.caps[dow(today)] && (
+                        {android && available && !saved && (
                           <CTA text="Set up outdoor run" onClick={() => create()} />
                         )}
                       </div>

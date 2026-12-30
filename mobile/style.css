@@ -340,3 +340,24 @@ label.btn-flat:focus-within {
     font-size: 9px;
   }
 }
+
+.upcoming .line {
+  font-size: 13px;
+  border-bottom: 1px solid var(--hairline);
+  padding: 11px 0;
+}
+.upcoming .line span:first-child {
+  width: 42px;
+  color: var(--text-secondary);
+}
+.upcoming .line:first-of-type span:first-child {
+  color: var(--cobalt-bar);
+}
+.upcoming b {
+  flex: 1;
+  text-transform: capitalize;
+}
+.hud-hero-pace {
+  font-size: clamp(46px, 15vw, 76px);
+  overflow-wrap: anywhere;
+}

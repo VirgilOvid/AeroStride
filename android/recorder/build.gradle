@@ -1,6 +1,6 @@
 apply plugin: 'com.android.library'
 android {
-    namespace = 'app.aero.stride'
+    namespace = 'app.aero.stride.recorder'
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig { minSdk = 26 }
     compileOptions {

@@ -84,3 +84,19 @@ test('manual entries can play but are never automatic prescriptions',()=>{
  assert.throws(()=>compileManual(mixed));
  assert.throws(()=>compileManual({...mine,blocks:[{phase:'work',seconds:-1,target:'open'}]}));
 });
+
+import {paceWindow} from '../core/index.ts';
+test('live pace recovers after a GPS gap without including missing distance or paused time',()=>{
+ const read=paceWindow();
+ const at=(t,unknownMs=0,paused=false)=>read({...pausedSnapshot,unknownMs,paused,
+   frame:{...pausedSnapshot.frame,activeMs:t*1000,mm:t*4000}});
+ const pausedSnapshot=paused;
+ assert.equal(at(0),null);
+ assert.equal(at(5),null);
+ assert.equal(at(10),.25);
+ assert.equal(at(11,1000),null);
+ assert.equal(at(16,1000),null);
+ assert.equal(at(21,1000),.25);
+ assert.equal(at(21,1000,true),null);
+ assert.equal(at(22,1000),null);
+});

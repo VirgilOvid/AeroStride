@@ -2,7 +2,7 @@
 
 The public entry point is [core/index.ts](../core/index.ts). The UI can render a
 recording now from the fixtures below. The Android module is a native library.
-The React host, Capacitor plugin and iOS target are still open.
+The [React host](../mobile/main.tsx) connects through [StrideRecorder](../android/app/src/main/java/app/aero/stride/StrideRecorder.java). iOS is pending.
 
 ## Try a paused interval
 
@@ -88,8 +88,7 @@ double, omitted when unknown). For recovery, reuse the IDs with
 `AndroidRunService.RECOVER` and omit wire. An interrupted session returns paused.
 Bind in the same process to `AndroidRunService.Local`. Read `snapshot()` and
 `issue()` and call `action(recordingId, command)`. A null snapshot means no
-status yet. Clear state on owner change. A bridge must serialize the Java
-records to the TypeScript shape. The binding itself does not send JS events.
+status yet. Clear state on owner change. The plugin serializes the Java records for the TypeScript client, which polls every 500 ms and fetches trace points by offset. The service remains the time source.
 
 Recording works locally without routing or a belt. The journal saves usable BPM,
 not full R–R streams. The server routing module is deliberately separate.

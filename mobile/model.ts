@@ -232,9 +232,7 @@ export function options(today: string, p: Plan, history: Activity[], focus: stri
     history.some((a) => a.day === today)
   )
     return [];
-  const pool = library.filter(
-    (c) => c.min <= runner.level && (focus === 'Any' ? c.focus === 'Easy' : c.focus === focus),
-  );
+  const pool = library.filter((c) => c.min <= runner.level && (focus === 'Any' || c.focus === focus));
   if (!pool.length) return [];
   const limits: Limits = {
     today,

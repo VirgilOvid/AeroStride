@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { recording, RunStatus, RunCommand } from '../core/index';
+import { paceWindow, recording, RunStatus, RunCommand } from '../core/index';
 import { dose, clock, scale, unit } from './model';
 import { Chart, Switch, CTA } from './widgets';
 import { MapView, Trace, Route, Fix } from './routes';
@@ -32,6 +32,8 @@ export function Hud({
   const [devices, list] = useState<Device[]>([]),
     [belt, select] = useState('');
   const [s, set] = useState(() => preview(steps, 0, 0));
+  const [measure] = useState(paceWindow);
+  const [recent, paceSample] = useState<number | null>(null);
   const [fixes, update] = useState<Fix[]>([]);
   const offset = useRef(0),
     last = useRef(0);
@@ -78,6 +80,7 @@ export function Hud({
         const result = await native.read({ session, offset: offset.current });
         if (cancelled) return;
         if (result.status) {
+          paceSample(measure(result.status));
           set(result.status);
           misses = 0;
           if (result.points?.length) {
@@ -125,7 +128,11 @@ export function Hud({
     end(false);
   }
   const pace =
-    f.mm > 0 && !s.estimatedMm && !s.unknownMs ? clock((f.activeMs / f.mm) * scale(mi)) : null;
+    recent !== null
+      ? clock(recent * scale(mi))
+      : s.stopped && f.mm > 0 && !s.estimatedMm && !s.unknownMs
+        ? clock((f.activeMs / f.mm) * scale(mi))
+        : null;
   const amount =
     m.remaining?.unit === 'metres'
       ? Math.ceil(m.remaining.value) + ' m'
@@ -173,7 +180,7 @@ export function Hud({
             <center className="mono">
               <small>
                 {pace
-                  ? 'AVG PACE (/' + unit(mi).toUpperCase() + ')'
+                  ? (s.stopped ? 'AVG' : 'RECENT') + ' PACE (/' + unit(mi).toUpperCase() + ')'
                   : s.stopped
                     ? 'ACTIVE TIME'
                     : 'STEP REMAINING'}
@@ -187,7 +194,7 @@ export function Hud({
                     ? 'All steps ended'
                     : 'Ended early'
                   : live
-                    ? s.unknownMs
+                    ? s.unknownMs && !pace
                       ? 'GPS gaps · pace unavailable'
                       : m.current?.target
                     : 'Preview · use Lap for distance steps'}
@@ -229,6 +236,34 @@ export function Hud({
                 </div>
               ))}
             </div>
+            {!s.stopped && (started || !live) && (
+              <div className="upcoming">
+                <small className="mono">WORKOUT SEQUENCE</small>
+                {steps.slice(f.index, f.index + 4).map((step, i) => (
+                  <div key={f.index + i} className="line">
+                    <span className="mono">
+                      {i === 0 ? 'NOW' : String(f.index + i + 1).padStart(2, '0')}
+                    </span>
+                    <b>
+                      {step.phase === 'work'
+                        ? step.target === 'open'
+                          ? 'Run'
+                          : step.target
+                        : step.phase}
+                    </b>
+                    <span className="mono">
+                      {step.seconds !== undefined ? clock(step.seconds) : step.metres + ' m'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {s.stopped && live && (
+              <p>
+                {s.unknownMs ? clock(s.unknownMs / 1000) + ' without measured distance. ' : ''}Session
+                saved locally. Add the summary to Progress to review it later.
+              </p>
+            )}
             {!started && live && (
               <>
                 <p>
