@@ -1,0 +1,28 @@
+id,phase,depends_on,deliverable,acceptance
+P1-DATA-01,Alpha,,Identity and local records,Separate product namespace and stable session IDs. Test ownership and deletion before sync.
+P1-APP-01,Alpha,P1-DATA-01,Intake and five provisional levels,Unknown history works. Mile to marathon and custom events round trip through both unit systems. Peak alone cannot authorize doubles.
+P1-APP-02,Alpha,P1-DATA-01,Native mobile recorder,Monotonic active time and confidence-aware distance survive lock screen. Replay tunnel and permission loss.
+P1-MAP-01,Alpha,P1-DATA-01,Native maps and proxy,Tap route and loop with elevation. Attribute sources. Test quota exhaustion and saved replay with no new directions call.
+P1-BLE-01,Alpha,P1-APP-02,Bluetooth heart rate,8/16-bit HR and optional fields. Test stale notifications and reconnection while phone is locked.
+P1-ENG-01,Alpha,P1-APP-01,Versioned workout compiler,One authoritative catalog. Validate every eligible variant with unit-tagged steps and computed totals. Exclude drafts.
+AS-INTERVAL,Alpha,P1-ENG-01 P1-APP-02 P1-BLE-01,Guided interval player,Replay timed and measured distance steps plus walks and manual laps. Audio and vibration cue each transition once.
+AS-PLAN,Alpha,P1-ENG-01,Calendar and goal planner,Generate or explain infeasibility for all 27 week lengths and 5 levels. Handle actual race date and all constraints across edits.
+AS-CHOICE,Alpha,AS-PLAN,Recommendation and two alternatives,Check each substitute across affected days. Show tradeoff. Filter duplicates. Rest overrides all choices.
+AS-PROGRESS,Alpha,AS-INTERVAL AS-PLAN,Progress and review,Reconcile plan and actual per session. Missing HR and poor GPS preserve uncertainty. Cross-sport volume stays separate.
+P1-PRIV-01,Alpha,P1-DATA-01,Privacy and withdrawal,Test each data sink with two accounts. Block optional secondary use by default. Recheck on revocation.
+P1-QA-01,Alpha,AS-CHOICE AS-PROGRESS P1-MAP-01 P1-PRIV-01,Field release gate,All seven suites have physical evidence or named failures for each platform. No blocking constraint violation.
+P1-INT-01,Partner review,,Verify provider access and terms,Record written eligibility and scopes per provider. No application or fees assumed.
+P2-ML-01,Research,P1-QA-01,Shadow speed and load,Compare per-event errors and missingness against simple baselines before use.
+P2-ML-02,Research,P2-ML-01,Shadow readiness and RPE,No diagnosis or displayed probabilities. Test absent data and biased labels.
+P2-INT-01,Beta,P1-QA-01 P1-INT-01,OS health stores,Per-scope opt-in and deduplication tests. Denial does not block local run.
+P2-INT-02,Beta,P1-QA-01 P1-INT-01,File and provider imports,Start with FIT replay. Test provenance retention and deletion. Only approved providers.
+P2-QA-01,Beta,P1-QA-01,Runner validation,Compare plan feasibility and user feedback across event and experience strata with human review.
+P3-ML-01,Research,P2-ML-02 P2-QA-01,Shadow optimizer,Compare against deterministic planner with identical constraints. Check multiple seeds and all hard invariants.
+P3-ML-02,Research,P2-QA-01 P1-PRIV-01,Optional learned model,Require approved sources and audited consent. Athlete-held-out and temporal evaluation with calibration.
+P3-APP-01,Research,P2-ML-02,Optional adaptive cues,Test withheld data and interruption. Never silently change workout or suppress user controls.
+P3-INF-01,Conditional,P1-MAP-01,Routing alternative,Estimate real capacity cost and licensing before self-hosting. Keep offline workout fallback.
+P3-INT-01,Conditional,P2-INT-02,Optional providers,Validate contracts and storage expiry independently before enabling.
+P4-MCP-01,Conditional,P1-PRIV-01 AS-PLAN,Optional external planning,Explicit scoped authorization and server-owned approval. Durable atomic write with stale edit and replay tests.
+P4-MCP-02,Research,P3-ML-02,Optional outcome reporting,Calibrated held-out estimates with abstention or omit.
+P4-OPS-01,Conditional,P3-ML-02,Model monitoring,Version all features and compare to baseline. Demonstrate rollback.
+P4-QA-01,Release,P2-QA-01,Public release decision,Test actual enabled stack under measured peak load. Verify costs and consent and platform reviews. Optional features may stay disabled.
